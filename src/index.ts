@@ -1,9 +1,9 @@
 /**
  * reader-core: the reading part shared by Simple Reader and Book Reader.
- * BookView shows a book (EPUB, FB2, or a book object an app builds) with
+ * BookView shows a book (EPUB, FB2, PDF, or a book object an app builds) with
  * foliate-js; the rest is what it needs and what apps style it with.
  */
-export { BookView, type Book, type BookSource, type BookStyle, type Relocation, type TocItem } from './book-view'
+export { BookView, type Book, type BookSource, type BookStyle, type Relocation, type TocItem, type Zoom } from './book-view'
 export type { ChapterPage } from './pages'
 export * from './appearance'
 export type { Flow } from './layout'

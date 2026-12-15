@@ -1,7 +1,7 @@
 import { suppressContextMenu } from './dom'
 import { PAGE_GAP, columnLayout, type Flow } from './layout'
 import { chapterPage, pageLabels, type ChapterPage } from './pages'
-import { isTap, tapZone, type Touch } from './touch'
+import { isTap, swipeDirection, tapZone, type Touch } from './touch'
 import './vendor/foliate-js/view.js'
 import { FootnoteHandler } from './vendor/foliate-js/footnotes.js'
 
@@ -50,6 +50,8 @@ interface Renderer extends HTMLElement {
 /** The parts of foliate-js's `<foliate-view>` BookView uses. */
 interface FoliateView extends HTMLElement {
   book: Book
+  /** Set by foliate-js when the book's rendition is pre-paginated (PDF, fixed-layout EPUB). */
+  readonly isFixedLayout: boolean
   renderer: Renderer
   lastLocation: Relocation | null
   open(book: BookSource): Promise<void>
@@ -113,6 +115,9 @@ const formatAuthor = (author?: Contributor | Contributor[]) =>
     .join(', ')
 
 const isWebLink = (href: string) => /^https?:/i.test(href)
+
+/** How a fixed-layout page scales to the window: to fit it whole, to its width, or by a factor. */
+export type Zoom = 'fit-page' | 'fit-width' | number
 
 /** How the app draws the book (see appearance.ts). */
 export interface BookStyle {
@@ -198,17 +203,43 @@ export class BookView {
     return this.view.lastLocation?.cfi
   }
 
+  /**
+   * Whether this is a fixed-layout book (such a PDF, or a pre-paginated EPUB):
+   * its pages are whole, so the paginator's columns, flow and text styles do not
+   * apply — see `zoom` instead.
+   */
+  get fixedLayout(): boolean {
+    return this.view.isFixedLayout
+  }
+
+  /** How a fixed-layout page scales to the window (meaningful only when `fixedLayout`). */
+  get zoom(): Zoom {
+    const zoom = this.view.renderer?.getAttribute('zoom')
+    if (zoom === 'fit-page' || zoom === 'fit-width') return zoom
+    const factor = parseFloat(zoom ?? '')
+    return Number.isFinite(factor) && factor > 0 ? factor : 'fit-page'
+  }
+
+  /** Scales a fixed-layout page as `zoom` says; a reflowable book ignores it. */
+  setZoom(zoom: Zoom) {
+    if (this.fixedLayout) this.view.renderer.setAttribute('zoom', String(zoom))
+  }
+
   get flow(): Flow {
-    return this.view.renderer.getAttribute('flow') === 'scrolled' ? 'scrolled' : 'paginated'
+    // A fixed-layout book has no scrolled flow to offer.
+    return !this.fixedLayout && this.view.renderer.getAttribute('flow') === 'scrolled' ? 'scrolled' : 'paginated'
   }
 
   set flow(flow: Flow) {
+    if (this.fixedLayout) return
     this.view.renderer.setAttribute('flow', flow)
     this.#fillWindow()
   }
 
   /** Lays the text across the window: see columnLayout(). */
   #fillWindow() {
+    // A fixed-layout renderer has no columns to lay out.
+    if (this.fixedLayout) return
     const renderer = this.view.renderer
     // The book fills the window (its host does, up to safe areas), so the window is the paginator's box.
     const viewport = { width: innerWidth, height: innerHeight }
@@ -285,9 +316,10 @@ export class BookView {
   async #open(source: BookSource, { flow, lastLocation, style }: OpenOptions) {
     const { view } = this
     await view.open(source)
-    view.renderer.setAttribute('gap', PAGE_GAP)
+    if (!this.fixedLayout) view.renderer.setAttribute('gap', PAGE_GAP)
     this.setStyle(style)
     this.flow = flow
+    if (this.fixedLayout && !view.renderer.getAttribute('zoom')) this.setZoom('fit-page')
     addEventListener('resize', this.#onResize)
 
     view.addEventListener('relocate', e => {
@@ -327,7 +359,7 @@ export class BookView {
     this.#chapterPage = null
     const renderer = this.view.renderer
     const { feet, page, pages } = renderer
-    if (!feet) return
+    if (this.fixedLayout || !feet) return
     // The paginator lays vertical text out in rows ('height'); its bottom cells aren't columns.
     if (renderer.sideProp === 'height') return feet.forEach(foot => (foot.textContent = ''))
     const layout = { page, pages, columns: feet.length, textColumns: this.#textColumns(feet.length) }
@@ -470,10 +502,23 @@ export class BookView {
       this.#touchStart = null
       if (e.pointerType !== 'touch' || !start) return
       const end = { ...toWindow(e), time: e.timeStamp }
-      if (!isTap(start, end) || this.#consumePanelClose() || ignored(e)) return
+      if (!isTap(start, end)) {
+        // Not a tap: on a fixed-layout page a sideways swipe is the page turn
+        // (the paginator swipes its own pages; the FXL renderer does not).
+        if (this.fixedLayout && this.#swipe && !this.#consumePanelClose() && !ignored(e)) this.#onSwipe(start, end)
+        return
+      }
+      if (this.#consumePanelClose() || ignored(e)) return
       this.hideFootnote()
       this.#onTap(end.x)
     })
+  }
+
+  /** A finger's sideways swipe on a fixed-layout page: left goes forward, right back. */
+  #onSwipe(start: Touch, end: Touch) {
+    const direction = swipeDirection(start, end)
+    if (direction === 'next') void this.view.goRight()
+    else if (direction === 'prev') void this.view.goLeft()
   }
 
   /** A finger's tap: the sides turn pages (paginated), the middle shows the menu. */
