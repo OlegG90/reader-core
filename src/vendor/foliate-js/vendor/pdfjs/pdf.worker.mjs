@@ -1,3 +1,52 @@
+// reader-core: pdf.js uses a few very new intrinsics (Map.getOrInsertComputed,
+// Promise.try, Uint8Array base64/hex) that Node 24 and older WebViews lack.
+// Polyfill the missing ones where absent so a PDF still opens there.
+if (typeof Uint8Array.prototype.toHex !== 'function') {
+  Uint8Array.prototype.toHex = function () {
+    let hex = ''
+    for (const byte of this) hex += byte.toString(16).padStart(2, '0')
+    return hex
+  }
+}
+if (typeof Uint8Array.prototype.toBase64 !== 'function') {
+  Uint8Array.prototype.toBase64 = function ({ alphabet = 'base64', omitPadding = false } = {}) {
+    let binary = ''
+    for (let i = 0; i < this.length; i += 0x8000) binary += String.fromCharCode(...this.subarray(i, i + 0x8000))
+    let base64 = btoa(binary)
+    if (alphabet === 'base64url') base64 = base64.replaceAll('+', '-').replaceAll('/', '_')
+    return omitPadding ? base64.replaceAll('=', '') : base64
+  }
+}
+if (typeof Uint8Array.fromBase64 !== 'function') {
+  Uint8Array.fromBase64 = function (string, { alphabet = 'base64', lastChunkHandling = 'strict' } = {}) {
+    void lastChunkHandling
+    const standard = alphabet === 'base64url' ? string.replaceAll('-', '+').replaceAll('_', '/') : string
+    const padded = standard + '='.repeat((4 - (standard.length % 4)) % 4)
+    const binary = atob(padded)
+    return Uint8Array.from(binary, char => char.charCodeAt(0))
+  }
+}
+if (typeof Promise.try !== 'function') {
+  Promise.try = function (fn, ...args) {
+    try {
+      return Promise.resolve(fn(...args))
+    } catch (error) {
+      return Promise.reject(error)
+    }
+  }
+}
+if (typeof Map.prototype.getOrInsertComputed !== 'function') {
+  Map.prototype.getOrInsertComputed = function (key, callback) {
+    if (!this.has(key)) this.set(key, callback(key))
+    return this.get(key)
+  }
+}
+if (typeof Map.prototype.getOrInsert !== 'function') {
+  Map.prototype.getOrInsert = function (key, value) {
+    if (!this.has(key)) this.set(key, value)
+    return this.get(key)
+  }
+}
 // reader-core: pdf.js calls Uint8Array.prototype.toHex below, which Node 24
 // and older WebViews lack. Polyfill it where missing so a PDF still opens there.
 if (typeof Uint8Array.prototype.toHex !== 'function') {
