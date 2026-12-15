@@ -5,8 +5,13 @@ Commit: 78914aef4466eb960965702401634c2cb348e9b1 (2026-05-01)
 
 Copied unmodified, except:
 
-- `pdf.js`, `mobi.js`, `comic-book.js`, `fixed-layout.js` and `tts.js` are replaced by stubs: those formats and
-  features are out of scope (`vendor/pdfjs` is not vendored).
+- `mobi.js`, `comic-book.js` and `tts.js` are replaced by stubs: those formats and features are out of scope.
+- `pdf.js` is vendored with `vendor/pdfjs` (pdf.js 5.5.207; the source maps are not vendored, and
+  `pdf.worker.mjs` is the `pdfjs-dist` minified build of the same version, about half the size).
+  Its `pdfjsPath` returns `/pdfjs/...` instead of a URL relative to the module: a bundler cannot
+  discover the worker, cmaps and fonts from the module, so an app's `pdfjsAssets()` plugin
+  (`src/vite-pdfjs.mjs`) copies them into the build and serves them in dev. `fixed-layout.js`
+  (the pre-paginated renderer PDF needs) is vendored unmodified.
 - `reader.js`, `reader.html`, `opds.js`, `dict.js`, `ui/menu.js`, tests and build files are not vendored.
 - `paginator.js`: `expand()` skips a measurement of zero pages, which stalled giant sections (reader-core 0.3.1).
 - `fb2.js`: a section longer than `SECTION_LIMIT` is cut into parts, so the paginator lays out less at a time.

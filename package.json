@@ -9,7 +9,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./book-view.css": "./src/book-view.css",
-    "./foliate-js/*": "./src/vendor/foliate-js/*"
+    "./foliate-js/*": "./src/vendor/foliate-js/*",
+    "./vite-pdfjs": "./src/vite-pdfjs.mjs"
   },
   "files": ["src", "!src/**/*.test.ts", "LICENSE", "README.md"],
   "scripts": {
