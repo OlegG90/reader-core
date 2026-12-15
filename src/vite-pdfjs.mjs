@@ -43,10 +43,17 @@ const CONTENT_TYPES = {
 
 /** The plugin `vite.config` adds so `/pdfjs/` exists in dev and in the build. */
 export function pdfjsAssets() {
+  // Emitting is build-only: in serve mode there is no bundle to emit into, and
+  // Vite warns about every emitFile call. Dev is served by configureServer below.
+  let isBuild = true
   return {
     name: 'reader-core-pdfjs-assets',
+    configResolved(config) {
+      isBuild = config.command === 'build'
+    },
     /** Emits the assets into the bundle under `pdfjs/`, keeping their folders. */
     buildStart() {
+      if (!isBuild) return
       for (const rel of assetFiles()) {
         this.emitFile({ type: 'asset', fileName: `pdfjs/${rel}`, source: readFileSync(join(ASSETS_DIR, rel)) })
       }
