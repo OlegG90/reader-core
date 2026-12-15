@@ -8,6 +8,8 @@ Copied unmodified, except:
 - `mobi.js`, `comic-book.js` and `tts.js` are replaced by stubs: those formats and features are out of scope.
 - `pdf.js` is vendored with `vendor/pdfjs` (pdf.js 5.5.207; the source maps are not vendored, and
   `pdf.worker.mjs` is the `pdfjs-dist` minified build of the same version, about half the size).
+  The worker file starts with a `Uint8Array.prototype.toHex` polyfill for runtimes without it
+  (Node 24 in CI failed inside pdf.js without it).
   Its `pdfjsPath` returns `/pdfjs/...` instead of a URL relative to the module: a bundler cannot
   discover the worker, cmaps and fonts from the module, so an app's `pdfjsAssets()` plugin
   (`src/vite-pdfjs.mjs`) copies them into the build and serves them in dev. `fixed-layout.js`

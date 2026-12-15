@@ -1,3 +1,12 @@
+// reader-core: pdf.js calls Uint8Array.prototype.toHex below, which Node 24
+// and older WebViews lack. Polyfill it where missing so a PDF still opens there.
+if (typeof Uint8Array.prototype.toHex !== 'function') {
+  Uint8Array.prototype.toHex = function () {
+    let hex = ''
+    for (const byte of this) hex += byte.toString(16).padStart(2, '0')
+    return hex
+  }
+}
 /**
  * @licstart The following is the entire license notice for the
  * JavaScript code in this page
