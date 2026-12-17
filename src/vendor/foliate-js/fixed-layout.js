@@ -174,7 +174,8 @@ export class FixedLayout extends HTMLElement {
         const touchAction = this.scrollWidth > Math.ceil(width) ? 'auto' : 'pan-y pinch-zoom'
         this.style.touchAction = touchAction
         for (const { doc } of this.getContents())
-            if (doc) doc.documentElement.style.touchAction = touchAction
+            // (A page that is still loading may have no root element yet.)
+            doc?.documentElement?.style?.setProperty('touch-action', touchAction)
     }
     async #showSpread({ left, right, center, side }) {
         this.#root.replaceChildren()
