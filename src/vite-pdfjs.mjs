@@ -3,8 +3,8 @@ import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * The pdf.js assets (the worker, the layer CSS, the cmaps and the standard
- * fonts) live in the vendored foliate-js tree, but a bundler cannot discover
+ * The pdf.js assets (the worker, the layer CSS, the cmaps, the standard
+ * fonts and the image decoders) live in the vendored foliate-js tree, but a bundler cannot discover
  * them from `pdf.js` alone: Vite turns its relative `new URL(...)` into a glob
  * that matches nothing in a build, so the files never reach `dist`.
  * This plugin bridges that gap for apps that bundle reader-core: in a build it
@@ -39,6 +39,7 @@ const CONTENT_TYPES = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm',
 }
 
 /** The plugin `vite.config` adds so `/pdfjs/` exists in dev and in the build. */

@@ -138,6 +138,8 @@ export class BookView {
   #footnotes = new FootnoteHandler()
   #css = ''
   #lastWheel = 0
+  /** The wheel's current spin scrolls an enlarged page, so it doesn't turn it too. */
+  #wheelScrolls = false
   #lineWidth = 0
   #onResize = () => this.#fillWindow()
   /** A press that closed a panel swallows the click that follows it (like the scrim does). */
@@ -204,7 +206,7 @@ export class BookView {
   }
 
   /**
-   * Whether this is a fixed-layout book (such a PDF, or a pre-paginated EPUB):
+   * Whether this is a fixed-layout book (a PDF, or a pre-paginated EPUB):
    * its pages are whole, so the paginator's columns, flow and text styles do not
    * apply — see `zoom` instead.
    */
@@ -251,17 +253,38 @@ export class BookView {
     set('max-inline-size', `${maxInlineSize}px`)
   }
 
-  /** Scrolls a line in scrolled mode, turns a page in paginated mode. */
+  /**
+   * Scrolls a line in scrolled mode, turns a page in paginated mode. An enlarged
+   * fixed-layout page scrolls to its end first.
+   */
   lineDown() {
+    if (this.#scrollsFurther(1)) return this.view.renderer.scrollBy(0, LINE_PX)
     return this.view.next(this.#lineDistance())
   }
 
   lineUp() {
-    return this.view.prev(this.#lineDistance())
+    if (this.#scrollsFurther(-1)) return this.view.renderer.scrollBy(0, -LINE_PX)
+    return this.#scrollBack()
+  }
+
+  /** Goes a line or a page back. An enlarged fixed-layout page shows its end first, to be scrolled up from there. */
+  async #scrollBack() {
+    const from = this.location
+    await this.view.prev(this.#lineDistance())
+    const { renderer } = this.view
+    if (this.fixedLayout && this.location !== from) renderer.scrollTop = renderer.scrollHeight
   }
 
   #lineDistance() {
     return this.flow === 'scrolled' ? LINE_PX : undefined
+  }
+
+  /** Whether more of an enlarged fixed-layout page lies below (1) or above (-1) what the window shows. */
+  #scrollsFurther(direction: 1 | -1) {
+    if (!this.fixedLayout) return false
+    const { scrollTop, scrollHeight, clientHeight } = this.view.renderer
+    // (A scroll position can be a fraction of a pixel short of the end.)
+    return direction > 0 ? scrollTop + clientHeight < scrollHeight - 1 : scrollTop > 0
   }
 
   /** Turns page-turning swipes on or off; taps, keys and the wheel turn pages either way. */
@@ -537,9 +560,20 @@ export class BookView {
   #onWheel(e: WheelEvent) {
     if (this.flow !== 'paginated' || e.deltaY === 0) return
     const now = performance.now()
-    if (now - this.#lastWheel < WHEEL_PAUSE_MS) return
+    if (this.#scrollsFurther(e.deltaY > 0 ? 1 : -1)) {
+      // The browser scrolls the page.
+      this.#lastWheel = now
+      this.#wheelScrolls = true
+      return
+    }
+    if (now - this.#lastWheel < WHEEL_PAUSE_MS) {
+      // Reaching the page's end doesn't turn it until the wheel has rested.
+      if (this.#wheelScrolls) this.#lastWheel = now
+      return
+    }
+    this.#wheelScrolls = false
     this.#lastWheel = now
     if (e.deltaY > 0) this.view.next()
-    else this.view.prev()
+    else void this.#scrollBack()
   }
 }

@@ -43,6 +43,7 @@ export class FixedLayout extends HTMLElement {
     #center
     #side
     #zoom
+    #turn = 0
     constructor() {
         super()
 
@@ -53,6 +54,9 @@ export class FixedLayout extends HTMLElement {
             height: 100%;
             display: flex;
             justify-content: center;
+            /* reader-core: a page wider than the window starts at its left edge,
+               which plain centering puts out of the scrollbar's reach */
+            justify-content: safe center;
             align-items: center;
             overflow: auto;
         }`)
@@ -268,21 +272,28 @@ export class FixedLayout extends HTMLElement {
             this.#render(side)
             return
         }
+        // reader-core: the pages left behind are let go of, and a turn overtaken by
+        // the next one while its pages load does not show them
+        const turn = ++this.#turn
+        for (const section of Object.values(this.#spreads[this.#index] ?? {})) section?.unload?.()
         this.#index = index
         const spread = this.#spreads[index]
         if (spread.center) {
             const index = this.book.sections.indexOf(spread.center)
             const src = await spread.center?.load?.()
+            if (turn !== this.#turn) return
             await this.#showSpread({ center: { index, src } })
         } else {
             const indexL = this.book.sections.indexOf(spread.left)
             const indexR = this.book.sections.indexOf(spread.right)
             const srcL = await spread.left?.load?.()
             const srcR = await spread.right?.load?.()
+            if (turn !== this.#turn) return
             const left = { index: indexL, src: srcL }
             const right = { index: indexR, src: srcR }
             await this.#showSpread({ left, right, side })
         }
+        if (turn !== this.#turn) return
         this.#reportLocation(reason)
     }
     async select(target) {
@@ -292,7 +303,7 @@ export class FixedLayout extends HTMLElement {
     async goTo(target) {
         const { book } = this
         const resolved = await target
-        const section = book.sections[resolved.index]
+        const section = book.sections[resolved?.index]
         if (!section) return
         const { index, side } = this.getSpreadOf(section)
         await this.goToSpread(index, side)

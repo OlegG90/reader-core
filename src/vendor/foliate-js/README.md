@@ -13,8 +13,15 @@ Copied unmodified, except:
   failed inside pdf.js without them; older WebViews get the same protection.
   Its `pdfjsPath` returns `/pdfjs/...` instead of a URL relative to the module: a bundler cannot
   discover the worker, cmaps and fonts from the module, so an app's `pdfjsAssets()` plugin
-  (`src/vite-pdfjs.mjs`) copies them into the build and serves them in dev. `fixed-layout.js`
-  (the pre-paginated renderer PDF needs) is vendored unmodified.
+  (`src/vite-pdfjs.mjs`) copies them into the build and serves them in dev.
+  `vendor/pdfjs/wasm` holds the JPEG 2000 and JBIG2 decoders from `pdfjs-dist` 5.5.207 (`wasmUrl`);
+  its colour-profile module (`qcms_bg.wasm`) is not vendored.
+  Contents entries and links that lead nowhere resolve to nothing instead of failing the book; a page is drawn
+  once per scale, replaces its old text and links when drawn again, and is let go of (`unload`) when it
+  leaves the screen; pages show one at a time (`spread: 'none'`).
+- `fixed-layout.js` (the pre-paginated renderer PDF needs): calls the sections' `unload`, as `paginator.js`
+  does; a page turn overtaken by the next one is not shown; a page wider than the window scrolls from its
+  left edge.
 - `reader.js`, `reader.html`, `opds.js`, `dict.js`, `ui/menu.js`, tests and build files are not vendored.
 - `paginator.js`: `expand()` skips a measurement of zero pages, which stalled giant sections (reader-core 0.3.1).
 - `fb2.js`: a section longer than `SECTION_LIMIT` is cut into parts, so the paginator lays out less at a time.
