@@ -21,7 +21,7 @@ Copied unmodified, except:
   leaves the screen; pages show one at a time (`spread: 'none'`).
 - `fixed-layout.js` (the pre-paginated renderer PDF needs): calls the sections' `unload`, as `paginator.js`
   does; a page turn overtaken by the next one is not shown; a page wider than the window scrolls from its
-  left edge.
+  left edge; on any other page a finger's sideways move is left to `BookView`'s swipe (`touch-action`).
 - `reader.js`, `reader.html`, `opds.js`, `dict.js`, `ui/menu.js`, tests and build files are not vendored.
 - `paginator.js`: `expand()` skips a measurement of zero pages, which stalled giant sections (reader-core 0.3.1).
 - `fb2.js`: a section longer than `SECTION_LIMIT` is cut into parts, so the paginator lays out less at a time.

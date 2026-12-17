@@ -166,6 +166,15 @@ export class FixedLayout extends HTMLElement {
             transform(left)
             transform(right)
         }
+        // reader-core: the browser takes a finger's sideways move for scrolling
+        // and cancels the touch, so BookView never sees the swipe. Only a page
+        // wider than the window needs that scrolling; on others the move is left
+        // to BookView. (`width` counts a scrollbar in: a fitted page always fits.)
+        // The margins and the pages each need it: a frame doesn't take it over.
+        const touchAction = this.scrollWidth > Math.ceil(width) ? 'auto' : 'pan-y pinch-zoom'
+        this.style.touchAction = touchAction
+        for (const { doc } of this.getContents())
+            if (doc) doc.documentElement.style.touchAction = touchAction
     }
     async #showSpread({ left, right, center, side }) {
         this.#root.replaceChildren()
