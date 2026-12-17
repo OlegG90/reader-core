@@ -90,9 +90,11 @@ const render = async (page, doc, zoom, job) => {
 // reader-core: draws a page into the document that shows it. The renderer asks again
 // on every layout: the same scale is drawn once, and a new one cancels the drawing
 // before it. `release` lets go of what pdf.js keeps for the page (decoded images,
-// tens of megabytes for a scan), which it otherwise holds until the book closes.
+// tens of megabytes for a scan), which it otherwise holds until the book closes; the
+// page is still on screen until the next one loads, but is not drawn any more.
 const makeDrawing = page => {
     let job
+    let released = false
     const cancel = () => {
         if (!job) return
         job.cancelled = true
@@ -101,6 +103,7 @@ const makeDrawing = page => {
     }
     return {
         draw: ({ doc, scale }) => {
+            if (released) return
             const ratio = devicePixelRatio
             if (job?.doc === doc && job.scale === scale && job.ratio === ratio) return
             cancel()
@@ -108,9 +111,11 @@ const makeDrawing = page => {
             render(page, doc, scale, own).catch(e => {
                 if (own.cancelled) return
                 console.error(e)
+                job = null // the next layout tries again
             })
         },
         release: () => {
+            released = true
             cancel()
             page.cleanup()
         },
@@ -215,7 +220,7 @@ export const makePDF = async file => {
     book.sections = Array.from({ length: pdf.numPages }).map((_, i) => ({
         id: i,
         load: () => {
-            if (!cache.has(i)) cache.set(i, pdf.getPage(i + 1).then(page => renderPage(page)))
+            if (!cache.has(i)) cache.set(i, pdf.getPage(i + 1).then(renderPage))
             return cache.get(i)
         },
         // reader-core: the renderer says when a page leaves the screen

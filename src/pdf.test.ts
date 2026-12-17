@@ -23,24 +23,24 @@ interface PdfBook {
   destroy?: () => void
 }
 
-/** Opens the sample PDF through foliate-js's makePDF. */
-const openSample = async (): Promise<PdfBook> =>
-  (await makePDF(sample())) as unknown as PdfBook
+/** Opens a PDF (the sample, unless given another) through foliate-js's makePDF. */
+const openSample = async (file = sample()): Promise<PdfBook> =>
+  (await makePDF(file)) as unknown as PdfBook
 
 /** A PDF of two blank pages with these contents entries (the body of each entry's dictionary, after its title). */
 const withOutline = (...entries: string[]) => {
   const items = entries.map((entry, i) => {
-    const next = i < entries.length - 1 ? `/Next ${i + 6} 0 R` : ''
-    const prev = i ? `/Prev ${i + 4} 0 R` : ''
-    return `<< /Title (Entry ${i + 1}) /Parent 4 0 R ${prev} ${next} ${entry} >>`
+    const next = i < entries.length - 1 ? `/Next ${i + 7} 0 R` : ''
+    const prev = i ? `/Prev ${i + 5} 0 R` : ''
+    return `<< /Title (Entry ${i + 1}) /Parent 5 0 R ${prev} ${next} ${entry} >>`
   })
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>',
-    `<< /Type /Pages /Kids [3 0 R ${items.length + 5} 0 R] /Count 2 /MediaBox [0 0 100 100] >>`,
+    '<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 100 100] >>',
     '<< /Type /Page /Parent 2 0 R >>',
-    `<< /Type /Outlines /First 5 0 R /Last ${items.length + 4} 0 R >>`,
+    '<< /Type /Page /Parent 2 0 R >>',
+    `<< /Type /Outlines /First 6 0 R /Last ${items.length + 5} 0 R >>`,
     ...items,
-    '<< /Type /Page /Parent 2 0 R >>',
   ]
   let text = '%PDF-1.4\n'
   const offsets = objects.map((body, i) => {
@@ -133,7 +133,7 @@ describe('PDF', () => {
 
   it('opens a book whose contents have entries that lead nowhere', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const book = (await makePDF(
+    const book = await openSample(
       withOutline(
         '', // a heading
         '/A << /S /URI /URI (https://example.com) >>',
@@ -142,7 +142,7 @@ describe('PDF', () => {
         '/Dest [1 /Fit]', // the page's number instead of the page
         '/Dest [9 /Fit]', // past the last page
       ),
-    )) as unknown as PdfBook
+    )
     const toc = book.toc ?? []
     expect(toc.map(item => item.label)).toEqual(['Entry 1', 'Entry 2', 'Entry 3', 'Entry 4', 'Entry 5', 'Entry 6'])
     expect(toc.slice(0, 2).map(item => item.href)).toEqual([undefined, undefined])

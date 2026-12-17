@@ -293,6 +293,7 @@ export class FixedLayout extends HTMLElement {
             const right = { index: indexR, src: srcR }
             await this.#showSpread({ left, right, side })
         }
+        if (turn !== this.#turn) return
         this.#reportLocation(reason)
     }
     async select(target) {

@@ -138,6 +138,8 @@ export class BookView {
   #footnotes = new FootnoteHandler()
   #css = ''
   #lastWheel = 0
+  /** The wheel's current spin scrolls an enlarged page, so it doesn't turn it too. */
+  #wheelScrolls = false
   #lineWidth = 0
   #onResize = () => this.#fillWindow()
   /** A press that closed a panel swallows the click that follows it (like the scrim does). */
@@ -262,7 +264,15 @@ export class BookView {
 
   lineUp() {
     if (this.#scrollsFurther(-1)) return this.view.renderer.scrollBy(0, -LINE_PX)
-    return this.view.prev(this.#lineDistance())
+    return this.#scrollBack()
+  }
+
+  /** Goes a line or a page back. An enlarged fixed-layout page shows its end first, to be scrolled up from there. */
+  async #scrollBack() {
+    const from = this.location
+    await this.view.prev(this.#lineDistance())
+    const { renderer } = this.view
+    if (this.fixedLayout && this.location !== from) renderer.scrollTop = renderer.scrollHeight
   }
 
   #lineDistance() {
@@ -551,13 +561,19 @@ export class BookView {
     if (this.flow !== 'paginated' || e.deltaY === 0) return
     const now = performance.now()
     if (this.#scrollsFurther(e.deltaY > 0 ? 1 : -1)) {
-      // The browser scrolls the page; reaching its end doesn't turn it in the same spin.
+      // The browser scrolls the page.
       this.#lastWheel = now
+      this.#wheelScrolls = true
       return
     }
-    if (now - this.#lastWheel < WHEEL_PAUSE_MS) return
+    if (now - this.#lastWheel < WHEEL_PAUSE_MS) {
+      // Reaching the page's end doesn't turn it until the wheel has rested.
+      if (this.#wheelScrolls) this.#lastWheel = now
+      return
+    }
+    this.#wheelScrolls = false
     this.#lastWheel = now
     if (e.deltaY > 0) this.view.next()
-    else this.view.prev()
+    else void this.#scrollBack()
   }
 }
