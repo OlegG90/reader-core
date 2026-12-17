@@ -13,13 +13,16 @@ function emittedAssets(): Emitted[] {
 }
 
 describe('pdfjsAssets', () => {
-  it('emits the worker, the layer CSS, the cmaps and the standard fonts', () => {
+  it('emits the worker, the layer CSS, the cmaps, the standard fonts and the image decoders', () => {
     const names = emittedAssets().map(f => f.fileName)
     expect(names).toContain('pdfjs/pdf.worker.mjs')
     expect(names).toContain('pdfjs/text_layer_builder.css')
     expect(names).toContain('pdfjs/annotation_layer_builder.css')
     expect(names.some(n => n.startsWith('pdfjs/cmaps/') && n.endsWith('.bcmap'))).toBe(true)
     expect(names.some(n => n.startsWith('pdfjs/standard_fonts/'))).toBe(true)
+    expect(names).toContain('pdfjs/wasm/openjpeg.wasm')
+    expect(names).toContain('pdfjs/wasm/openjpeg_nowasm_fallback.js')
+    expect(names).toContain('pdfjs/wasm/jbig2.wasm')
   })
 
   it('leaves out the bundled pdf.mjs and the source maps', () => {

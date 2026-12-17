@@ -14,18 +14,45 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 /** The parts of the book makePDF builds that these tests rely on (foliate-js infers only part of it). */
 interface PdfBook {
-  rendition?: { layout?: string }
+  rendition?: { layout?: string; spread?: string }
   metadata: { title?: string; author?: string }
   toc?: { label: string; href?: string }[]
   sections: unknown[]
-  resolveHref?: (href: string) => Promise<{ index: number }>
-  splitTOCHref?: (href: string) => Promise<[number, null]>
+  resolveHref?: (href: string) => Promise<{ index: number } | null> | { index: number } | null
+  splitTOCHref?: (href?: string) => Promise<[number, null] | []>
   destroy?: () => void
 }
 
 /** Opens the sample PDF through foliate-js's makePDF. */
 const openSample = async (): Promise<PdfBook> =>
   (await makePDF(sample())) as unknown as PdfBook
+
+/** A PDF of two blank pages with these contents entries (the body of each entry's dictionary, after its title). */
+const withOutline = (...entries: string[]) => {
+  const items = entries.map((entry, i) => {
+    const next = i < entries.length - 1 ? `/Next ${i + 6} 0 R` : ''
+    const prev = i ? `/Prev ${i + 4} 0 R` : ''
+    return `<< /Title (Entry ${i + 1}) /Parent 4 0 R ${prev} ${next} ${entry} >>`
+  })
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>',
+    `<< /Type /Pages /Kids [3 0 R ${items.length + 5} 0 R] /Count 2 /MediaBox [0 0 100 100] >>`,
+    '<< /Type /Page /Parent 2 0 R >>',
+    `<< /Type /Outlines /First 5 0 R /Last ${items.length + 4} 0 R >>`,
+    ...items,
+    '<< /Type /Page /Parent 2 0 R >>',
+  ]
+  let text = '%PDF-1.4\n'
+  const offsets = objects.map((body, i) => {
+    const offset = text.length
+    text += `${i + 1} 0 obj\n${body}\nendobj\n`
+    return offset
+  })
+  const rows = offsets.map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`)
+  const size = objects.length + 1
+  const xref = `xref\n0 ${size}\n0000000000 65535 f \n${rows.join('')}`
+  return new File([`${text}${xref}trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${text.length}\n%%EOF\n`], 'outline.pdf')
+}
 
 let makePDF: typeof import('./vendor/foliate-js/pdf.js').makePDF
 let CFI: typeof import('./vendor/foliate-js/epubcfi.js')
@@ -87,6 +114,7 @@ describe('PDF', () => {
   it('reads metadata, outline and page count, as a pre-paginated book', async () => {
     const book = await openSample()
     expect(book.rendition?.layout).toBe('pre-paginated')
+    expect(book.rendition?.spread).toBe('none')
     expect(book.metadata.title).toBe('Alice in Wonderland - sample')
     expect(book.metadata.author).toBe('Lewis Carroll')
     expect(book.sections).toHaveLength(3)
@@ -100,6 +128,41 @@ describe('PDF', () => {
     expect(chapterTwo?.href).toBeTruthy()
     expect(await book.resolveHref?.(chapterTwo!.href!)).toEqual({ index: 1 })
     expect(await book.splitTOCHref?.(chapterTwo!.href!)).toEqual([1, null])
+    book.destroy?.()
+  })
+
+  it('opens a book whose contents have entries that lead nowhere', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const book = (await makePDF(
+      withOutline(
+        '', // a heading
+        '/A << /S /URI /URI (https://example.com) >>',
+        '/Dest (nobody-defined-this)',
+        '/Dest [3 0 R /Fit]',
+        '/Dest [1 /Fit]', // the page's number instead of the page
+        '/Dest [9 /Fit]', // past the last page
+      ),
+    )) as unknown as PdfBook
+    const toc = book.toc ?? []
+    expect(toc.map(item => item.label)).toEqual(['Entry 1', 'Entry 2', 'Entry 3', 'Entry 4', 'Entry 5', 'Entry 6'])
+    expect(toc.slice(0, 2).map(item => item.href)).toEqual([undefined, undefined])
+    // This is how foliate-js reads the contents as it opens the book.
+    const { TOCProgress } = await import('./vendor/foliate-js/progress.js')
+    const progress = new TOCProgress()
+    await progress.init({ toc, ids: [0, 1], splitHref: book.splitTOCHref, getFragment: () => null })
+    expect(progress.getProgress(0, null)?.label).toBe('Entry 4')
+    expect(progress.getProgress(1, null)?.label).toBe('Entry 5')
+    expect(book.resolveHref?.(toc[2].href!)).toBeNull()
+    expect(book.resolveHref?.(toc[5].href!)).toBeNull()
+    book.destroy?.()
+  })
+
+  it('resolves a contents entry at once after the book opened', async () => {
+    // BookView.chapterStarts() reads the index without waiting.
+    const book = await openSample()
+    const href = book.toc![1].href!
+    await book.splitTOCHref?.(href)
+    expect(book.resolveHref?.(href)).toEqual({ index: 1 })
     book.destroy?.()
   })
 

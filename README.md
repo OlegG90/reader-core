@@ -2,7 +2,7 @@
 
 The reading part shared by [Simple Reader](https://github.com/OlegG90/simple-reader) and Book Reader:
 
-- **`BookView`** (`src/book-view.ts`, laid out by `src/book-view.css`): shows a book with [foliate-js](https://github.com/johnfactotum/foliate-js) — an EPUB, FB2 or PDF file, or a book object an app builds itself (Simple Reader's Markdown). Paginated or scrolled (a fixed-layout book — a PDF, `BookView.fixedLayout` — is neither: it is paginated by page, scaled with `BookView.setZoom`, and its page positions are fake CFIs of the page index), page numbers under the columns, footnotes in a pop-up, mouse wheel, clicks on the page edges and touch (taps on the sides turn pages, the middle shows the app's menu).
+- **`BookView`** (`src/book-view.ts`, laid out by `src/book-view.css`): shows a book with [foliate-js](https://github.com/johnfactotum/foliate-js) — an EPUB, FB2 or PDF file, or a book object an app builds itself (Simple Reader's Markdown). Paginated or scrolled (a fixed-layout book — a PDF, `BookView.fixedLayout` — is neither: it is paginated by page, scaled with `BookView.setZoom` (an enlarged page scrolls with the wheel and the line keys before it turns), and its page positions are fake CFIs of the page index), page numbers under the columns, footnotes in a pop-up, mouse wheel, clicks on the page edges and touch (taps on the sides turn pages, the middle shows the app's menu).
 - **Appearance** (`appearance.ts`): themes, fonts, sizes, line spacing and length, and the CSS that applies them to the book.
 - **Layout** (`layout.ts`, `pages.ts`): columns and page labels; **touch** (`touch.ts`): taps and tap zones; **dom** (`dom.ts`): small DOM helpers.
 - **foliate-js**, vendored and slimmed (see `src/vendor/foliate-js/README.md`), importable as `reader-core/foliate-js/<file>.js`; its upstream commit is the `foliate-js` field in `package.json`.
@@ -24,7 +24,7 @@ An app also needs:
 - the stylesheet, and the colours it uses (`--muted`, `--panel`, `--line`, `--shadow`; see `book-view.css`);
 - for PDF books, the `pdfjsAssets()` Vite plugin from `reader-core/vite-pdfjs` in
   `vite.config`, plus `'self'` in `connect-src` and `worker-src 'self' blob:` in the CSP:
-  pdf.js fetches its worker, layer CSS, cmaps and fonts from `/pdfjs/`, which the plugin
+  pdf.js fetches its worker, layer CSS, cmaps, fonts and image decoders from `/pdfjs/`, which the plugin
   copies into the build (see `src/vendor/foliate-js/README.md`).
 
 ```ts
