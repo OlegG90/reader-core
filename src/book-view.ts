@@ -130,6 +130,8 @@ interface OpenOptions {
   flow: Flow
   lastLocation?: string
   style: BookStyle
+  /** Whether each column shows its page within the chapter ("5 / 18") in the bottom margin; it does unless this is false. */
+  pageNumbers?: boolean
 }
 
 /** A book rendered by foliate-js, with the app's input handling attached. */
@@ -148,6 +150,8 @@ export class BookView {
   #touchStart: Touch | null = null
   /** Whether a finger's sideways swipe turns pages (foliate-js's own gesture). */
   #swipe = true
+  /** Whether the bottom margin shows page numbers. */
+  #pageNumbers = true
   /** The last press was a finger: the click the browser adds after a tap is then ignored. */
   #lastPressWasTouch = false
 
@@ -336,8 +340,9 @@ export class BookView {
     this.#note.remove()
   }
 
-  async #open(source: BookSource, { flow, lastLocation, style }: OpenOptions) {
+  async #open(source: BookSource, { flow, lastLocation, style, pageNumbers = true }: OpenOptions) {
     const { view } = this
+    this.#pageNumbers = pageNumbers
     await view.open(source)
     if (!this.fixedLayout) view.renderer.setAttribute('gap', PAGE_GAP)
     this.setStyle(style)
@@ -375,7 +380,8 @@ export class BookView {
   }
 
   /**
-   * Paginated: "5 / 18" under each column, counting pages within the chapter.
+   * Paginated: "5 / 18" under each column, counting pages within the chapter,
+   * unless the app turned the numbers off.
    * Vertical text gets none: there the bottom cells don't match its columns.
    */
   #showPageNumbers() {
@@ -387,6 +393,7 @@ export class BookView {
     if (renderer.sideProp === 'height') return feet.forEach(foot => (foot.textContent = ''))
     const layout = { page, pages, columns: feet.length, textColumns: this.#textColumns(feet.length) }
     this.#chapterPage = chapterPage(layout)
+    if (!this.#pageNumbers) return
     const labels = pageLabels(layout)
     feet.forEach((foot, i) => (foot.textContent = labels[i]))
   }
@@ -395,7 +402,7 @@ export class BookView {
 
   /**
    * The page within the chapter (paginated, horizontal text), as of the last
-   * relocate: the one the bottom margin shows under the first column. Null
+   * relocate: the first column's, whether or not the bottom margin shows it. Null
    * when scrolled, for vertical text, or on a blank edge screen.
    */
   get chapterPage(): ChapterPage | null {

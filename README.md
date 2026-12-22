@@ -42,6 +42,9 @@ every app that shares positions together.
 `bookView.setSwipe(false)` (from 0.4.1) stops sideways swipes from turning pages, for an app that lets the
 reader turn them off; taps, keys and the wheel still turn pages.
 
+`BookView.open(…, { …, pageNumbers: false }, …)` (from 0.5.3) leaves out the page numbers under the columns,
+which count pages within the chapter; `bookView.chapterPage` still tells the page.
+
 A change here is a new tag, then a bump in each app.
 
 ## Develop
