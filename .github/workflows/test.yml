@@ -20,3 +20,26 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Leave the caches and an archive
+        run: |
+          npm test
+          npm pack
+          mkdir -p node_modules/.vite node_modules/.vitest-cache
+      - run: npm run clean
+      - name: They are gone, the sources and node_modules are not
+        run: |
+          for left in node_modules/.vite node_modules/.vitest-cache reader-core-*.tgz; do
+            if [ -e "$left" ]; then echo "clean left $left" >&2; exit 1; fi
+          done
+          test -d node_modules/vitest
+          test -z "$(git status --porcelain)"

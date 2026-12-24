@@ -14,7 +14,7 @@ What differs per app stays in the app: key bindings, settings panels, the librar
 The package is TypeScript source, compiled by the app's own Vite / tsc (`moduleResolution: "bundler"`). Apps depend on a tag:
 
 ```json
-"dependencies": { "reader-core": "git+https://github.com/OlegG90/reader-core.git#v0.4.0" }
+"dependencies": { "reader-core": "git+https://github.com/OlegG90/reader-core.git#v0.5.3" }
 ```
 
 An app also needs:
@@ -45,7 +45,7 @@ reader turn them off; taps, keys and the wheel still turn pages.
 `BookView.open(…, { …, pageNumbers: false }, …)` (from 0.5.3) leaves out the page numbers under the columns,
 which count pages within the chapter; `bookView.chapterPage` still tells the page.
 
-A change here is a new tag, then a bump in each app.
+A change to what the apps use is a new tag, then a bump in each app.
 
 ## Develop
 
@@ -53,7 +53,10 @@ A change here is a new tag, then a bump in each app.
 npm install
 npm test        # vitest (jsdom), including FB2 parsing on the samples
 npm run check   # tsc
+npm run clean   # removes the test caches and packed archives
 ```
+
+The rules and the workflow for changes are in [AGENTS.md](AGENTS.md).
 
 To try a change in an app before tagging: `npm install ../reader-core` in the app (then put the tag back).
 
