@@ -102,3 +102,26 @@ it('goes to another section while one is loading', async () => {
   await nextFrame()
   expect(errors).toEqual([])
 })
+
+it('stays usable after a turn past either end of a scrolled book', async () => {
+  const { paginator, opened } = await openLoading('scrolled')
+  finishLoading(frames[0])
+  await opened
+
+  await paginator.prev()
+  expect(frames).toHaveLength(1)
+
+  const next = paginator.next()
+  await vi.waitFor(() => expect(frames).toHaveLength(2))
+  finishLoading(frames[1])
+  await next
+  await paginator.next()
+  expect(frames).toHaveLength(2)
+
+  const back = paginator.prev()
+  await vi.waitFor(() => expect(frames).toHaveLength(3))
+  finishLoading(frames[2])
+  await back
+  await nextFrame()
+  expect(errors).toEqual([])
+})

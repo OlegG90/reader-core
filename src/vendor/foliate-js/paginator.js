@@ -1011,6 +1011,8 @@ export class Paginator extends HTMLElement {
         return index >= 0 && index <= this.sections.length - 1
     }
     async #goTo({ index, anchor, select}) {
+        // There is no section past either end of the book.
+        if (!this.#canGoToIndex(index)) return
         if (index === this.#index) await this.#display({ index, anchor, select })
         else {
             const oldIndex = this.#index
@@ -1030,8 +1032,7 @@ export class Paginator extends HTMLElement {
     }
     async goTo(target) {
         if (this.#locked) return
-        const resolved = await target
-        if (this.#canGoToIndex(resolved.index)) return this.#goTo(resolved)
+        return this.#goTo(await target)
     }
     #scrollPrev(distance) {
         if (!this.#view) return true
