@@ -118,7 +118,7 @@ it('stays usable after a turn past either end of a scrolled book', async () => {
   await paginator.next()
   expect(frames).toHaveLength(2)
 
-  const back = paginator.prev()
+  const back = paginator.goTo({ index: 0 })
   await vi.waitFor(() => expect(frames).toHaveLength(3))
   finishLoading(frames[2])
   await back
