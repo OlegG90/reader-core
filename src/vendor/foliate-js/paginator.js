@@ -218,6 +218,8 @@ class View {
     #column = true
     #size
     #layout = {}
+    // whether the section is in the frame, so that it can be laid out
+    loaded = false
     constructor({ container, onExpand }) {
         this.container = container
         this.onExpand = onExpand
@@ -269,6 +271,7 @@ class View {
                 this.#contentRange.selectNodeContents(doc.body)
                 const layout = beforeRender?.({ vertical, rtl, background })
                 this.#iframe.style.display = 'block'
+                this.loaded = true
                 this.render(layout)
                 this.#observer.observe(doc.body)
 
@@ -421,7 +424,7 @@ class View {
         return this.#overlayer
     }
     destroy() {
-        if (this.document) this.#observer.unobserve(this.document.body)
+        this.#observer.disconnect()
     }
 }
 
@@ -625,7 +628,7 @@ export class Paginator extends HTMLElement {
         })
 
         this.#mediaQueryListener = () => {
-            if (!this.#view) return
+            if (!this.#view?.loaded) return
             this.#background.style.background = getBackground(this.#view.document)
         }
         this.#mediaQuery.addEventListener('change', this.#mediaQueryListener)
@@ -757,7 +760,8 @@ export class Paginator extends HTMLElement {
         return { height, width, margin, gap, columnWidth }
     }
     render() {
-        if (!this.#view) return
+        // A section still loading is laid out by `View.load`, in the size of that moment.
+        if (!this.#view?.loaded) return
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
             rtl: this.#rtl,
