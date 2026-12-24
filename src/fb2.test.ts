@@ -165,7 +165,8 @@ describe('FB2', () => {
           }
         }
         expect(docs.size).toBe(book.sections.length)
-      })
+        // About 5 s on a slower computer, which is Vitest's limit.
+      }, 20_000)
 
       it('moves the start of an old page range and leaves new CFIs alone', async () => {
         const old = await fb2.makeFB2(giant, { sectionLimit: Infinity })

@@ -23,7 +23,9 @@ Copied unmodified, except:
   does; a page turn overtaken by the next one is not shown; a page wider than the window scrolls from its
   left edge; on any other page a finger's sideways move is left to `BookView`'s swipe (`touch-action`).
 - `reader.js`, `reader.html`, `opds.js`, `dict.js`, `ui/menu.js`, tests and build files are not vendored.
-- `paginator.js`: `expand()` skips a measurement of zero pages, which stalled giant sections (reader-core 0.3.1).
+- `paginator.js`: `expand()` skips a measurement of zero pages, which stalled giant sections (reader-core 0.3.1);
+  a section that is still loading is left alone by a resize, a change of the system theme and `destroy()`,
+  which failed on its missing document.
 - `fb2.js`: a section longer than `SECTION_LIMIT` is cut into parts, so the paginator lays out less at a time.
   A book with a cut section tags its CFIs (`[fb2-parts-<limit>]` on the spine step), and `book.resolveCFI` /
   `book.upgradeCFI` move an untagged CFI, saved before the cut, onto the part that holds its place.
