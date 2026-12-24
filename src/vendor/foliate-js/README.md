@@ -25,7 +25,8 @@ Copied unmodified, except:
 - `reader.js`, `reader.html`, `opds.js`, `dict.js`, `ui/menu.js`, tests and build files are not vendored.
 - `paginator.js`: `expand()` skips a measurement of zero pages, which stalled giant sections (reader-core 0.3.1);
   a section that is still loading is left alone by a resize, a change of the system theme and `destroy()`,
-  which failed on its missing document.
+  which failed on its missing document; a turn past either end of a scrolled book, or a swipe past the
+  end of a paginated one, goes nowhere, instead of failing (the turn blocked every later one; reader-core 0.5.5).
 - `fb2.js`: a section longer than `SECTION_LIMIT` is cut into parts, so the paginator lays out less at a time.
   A book with a cut section tags its CFIs (`[fb2-parts-<limit>]` on the spine step), and `book.resolveCFI` /
   `book.upgradeCFI` move an untagged CFI, saved before the cut, onto the part that holds its place.
