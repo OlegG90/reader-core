@@ -107,13 +107,6 @@ const repaint = ({ theme, text, link }: BookColors) =>
 /** The stylesheet the app lays over every book. */
 export function bookCss(appearance: Appearance, colors: BookColors): string {
   const { font, fontSize, lineHeight } = appearance
-  const textStyle = `
-    line-height: ${lineHeight} !important;
-    hyphens: auto;
-    -webkit-hyphenate-limit-before: 3;
-    -webkit-hyphenate-limit-after: 2;
-    -webkit-hyphenate-limit-lines: 2;
-    widows: 2;`
   const fontRule = font === 'publisher' ? '' : `${TEXT_BLOCKS} { font-family: ${FONT_STACKS[font]} !important; }`
   return `
   @namespace epub "http://www.idpf.org/2007/ops";
@@ -131,11 +124,17 @@ export function bookCss(appearance: Appearance, colors: BookColors): string {
   }
   ${repaint(colors)}
   ${fontRule}
-  p, li, blockquote, dd {${textStyle}
-    text-align: justify;
+  p, li, blockquote, dd, [${TEXT_DIV}] {
+    line-height: ${lineHeight} !important;
+    hyphens: auto;
+    -webkit-hyphenate-limit-before: 3;
+    -webkit-hyphenate-limit-after: 2;
+    -webkit-hyphenate-limit-lines: 2;
+    widows: 2;
   }
-  /* No alignment here: a div keeps what it inherits from a centred one around it. */
-  [${TEXT_DIV}] {${textStyle}
+  /* Not the marked divs: they keep what they inherit from a centred one around them. */
+  p, li, blockquote, dd {
+    text-align: justify;
   }
   [align="left"] { text-align: left; }
   [align="right"] { text-align: right; }
