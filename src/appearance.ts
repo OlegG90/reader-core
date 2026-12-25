@@ -1,3 +1,5 @@
+import { TEXT_DIV } from './text-divs'
+
 export const THEMES = ['system', 'light', 'dark', 'sepia'] as const
 export type Theme = (typeof THEMES)[number]
 /** What "system" resolves to, and what the app's CSS knows how to draw. */
@@ -122,14 +124,17 @@ export function bookCss(appearance: Appearance, colors: BookColors): string {
   }
   ${repaint(colors)}
   ${fontRule}
-  p, li, blockquote, dd {
+  p, li, blockquote, dd, [${TEXT_DIV}] {
     line-height: ${lineHeight} !important;
-    text-align: justify;
     hyphens: auto;
     -webkit-hyphenate-limit-before: 3;
     -webkit-hyphenate-limit-after: 2;
     -webkit-hyphenate-limit-lines: 2;
     widows: 2;
+  }
+  /* Not the marked divs: they keep what they inherit from a centred one around them. */
+  p, li, blockquote, dd {
+    text-align: justify;
   }
   [align="left"] { text-align: left; }
   [align="right"] { text-align: right; }

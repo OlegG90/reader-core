@@ -53,6 +53,13 @@ describe('bookCss', () => {
     expect(lightCss).not.toContain('#111')
   })
 
+  it('spaces and hyphenates divs marked as text, and leaves their alignment to the book', () => {
+    const rule = bookCss({ ...DEFAULT_APPEARANCE, lineHeight: 1.8 }, dark).match(/\[data-reader-text\] \{([^}]*)\}/)![1]
+    expect(rule).toContain('line-height: 1.8 !important')
+    expect(rule).toContain('hyphens: auto')
+    expect(rule).not.toContain('text-align')
+  })
+
   it('sets the font on text blocks only', () => {
     const css = bookCss({ ...DEFAULT_APPEARANCE, font: 'Segoe UI' }, dark)
     expect(css).toMatch(/body :is\(p, div[^{]*\{ font-family: "Segoe UI", sans-serif !important; \}/)

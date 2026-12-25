@@ -16,6 +16,7 @@ app builds) and gives the app its themes, page layout and touch. What it does an
 | `src/book-view.ts`, `book-view.css` | `BookView`: shows a book, turns pages, footnotes |
 | `src/appearance.ts` | Themes, fonts, sizes and the CSS that applies them |
 | `src/layout.ts`, `pages.ts`, `touch.ts`, `dom.ts` | Columns, page labels, taps and swipes, small DOM helpers |
+| `src/text-divs.ts` | Finds the divs a book uses as paragraphs |
 | `src/vite-pdfjs.mjs` | The Vite plugin that puts pdf.js's files into an app's build |
 | `src/vendor/foliate-js` | foliate-js and pdf.js, vendored; its `README.md` lists every change to them |
 | `samples` | Books the tests read |
