@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_APPEARANCE, bookCss, lineWidthPx, nextTheme, readAppearance, stepFontSize } from './appearance'
 
@@ -54,19 +53,11 @@ describe('bookCss', () => {
     expect(lightCss).not.toContain('#111')
   })
 
-  it('spaces and hyphenates divs that hold the text, not the ones around blocks', () => {
-    const css = bookCss({ ...DEFAULT_APPEARANCE, lineHeight: 1.8 }, dark)
-    const [, selector, rule] = css.match(/^ *(div:not.*) \{([^}]*)\}/m)!
+  it('spaces and hyphenates divs marked as text, and leaves their alignment to the book', () => {
+    const rule = bookCss({ ...DEFAULT_APPEARANCE, lineHeight: 1.8 }, dark).match(/\[data-reader-text\] \{([^}]*)\}/)![1]
     expect(rule).toContain('line-height: 1.8 !important')
     expect(rule).toContain('hyphens: auto')
     expect(rule).not.toContain('text-align')
-
-    document.body.innerHTML = `
-      <div id="wrapper"><div id="text">Some <i>text</i><br>and more</div><p>A paragraph</p></div>
-      <div id="heading"><h2>A <div id="in-heading">title</div></h2></div>
-      <table><tr><td><div id="in-table">A cell</div></td></tr></table>
-      <div id="cover"><svg></svg></div>`
-    expect([...document.querySelectorAll(selector)].map(el => el.id)).toEqual(['text'])
   })
 
   it('sets the font on text blocks only', () => {

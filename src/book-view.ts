@@ -1,6 +1,7 @@
 import { suppressContextMenu } from './dom'
 import { PAGE_GAP, columnLayout, type Flow } from './layout'
 import { chapterPage, pageLabels, type ChapterPage } from './pages'
+import { markTextDivs } from './text-divs'
 import { isTap, swipeDirection, tapZone, type Touch } from './touch'
 import './vendor/foliate-js/view.js'
 import { FootnoteHandler } from './vendor/foliate-js/footnotes.js'
@@ -354,7 +355,11 @@ export class BookView {
       this.#showPageNumbers()
       this.events.relocate((e as CustomEvent<Relocation>).detail)
     })
-    view.addEventListener('load', e => this.#attachInput((e as CustomEvent<{ doc: Document }>).detail.doc))
+    view.addEventListener('load', e => {
+      const { doc } = (e as CustomEvent<{ doc: Document }>).detail
+      markTextDivs(doc)
+      this.#attachInput(doc)
+    })
     view.addEventListener('external-link', e => this.#onExternalLink(e as CustomEvent))
     view.addEventListener('link', e => {
       this.#footnotes.handle(view.book, e)?.catch((err: unknown) => {
@@ -458,6 +463,7 @@ export class BookView {
       note.addEventListener('external-link', ev => this.#onExternalLink(ev as CustomEvent))
       note.addEventListener('load', ev => {
         const { doc } = (ev as CustomEvent<{ doc: Document }>).detail
+        markTextDivs(doc)
         doc.addEventListener('keydown', k => this.events.key(k))
         doc.addEventListener('pointerdown', () => void this.events.pointerDown())
         suppressContextMenu(doc)
