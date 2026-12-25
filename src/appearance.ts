@@ -87,6 +87,15 @@ const FONT_STACKS: Record<Exclude<Font, 'publisher'>, string> = {
 const TEXT_BLOCKS = 'body, body :is(p, div, li, blockquote, dd, dt, h1, h2, h3, h4, h5, h6, td, th, figcaption)'
 
 /**
+ * A div that holds the text itself: some books (converted FB2, mostly) mark every
+ * paragraph as one. A div around other blocks is left alone, and so is one inside a
+ * heading, a table or code.
+ */
+const TEXT_DIV =
+  'div:not(:has(address, article, aside, blockquote, center, div, dl, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, main, nav, ol, p, pre, section, svg, table, ul))' +
+  ':not(:is(h1, h2, h3, h4, h5, h6, pre, table) *)'
+
+/**
  * In light the book keeps its own colours. Dark and sepia repaint all text,
  * since colours meant for a white page are unreadable or jarring there.
  */
@@ -105,6 +114,13 @@ const repaint = ({ theme, text, link }: BookColors) =>
 /** The stylesheet the app lays over every book. */
 export function bookCss(appearance: Appearance, colors: BookColors): string {
   const { font, fontSize, lineHeight } = appearance
+  const textRule = `
+    line-height: ${lineHeight} !important;
+    hyphens: auto;
+    -webkit-hyphenate-limit-before: 3;
+    -webkit-hyphenate-limit-after: 2;
+    -webkit-hyphenate-limit-lines: 2;
+    widows: 2;`
   const fontRule = font === 'publisher' ? '' : `${TEXT_BLOCKS} { font-family: ${FONT_STACKS[font]} !important; }`
   return `
   @namespace epub "http://www.idpf.org/2007/ops";
@@ -122,14 +138,12 @@ export function bookCss(appearance: Appearance, colors: BookColors): string {
   }
   ${repaint(colors)}
   ${fontRule}
-  p, li, blockquote, dd {
-    line-height: ${lineHeight} !important;
+  p, li, blockquote, dd {${textRule}
     text-align: justify;
-    hyphens: auto;
-    -webkit-hyphenate-limit-before: 3;
-    -webkit-hyphenate-limit-after: 2;
-    -webkit-hyphenate-limit-lines: 2;
-    widows: 2;
+  }
+  /* On its own: an old WebView that doesn't know :has() drops the whole rule.
+     No alignment, so a div keeps what it inherits from a centred one around it. */
+  ${TEXT_DIV} {${textRule}
   }
   [align="left"] { text-align: left; }
   [align="right"] { text-align: right; }
