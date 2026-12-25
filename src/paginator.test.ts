@@ -108,6 +108,8 @@ it('stays usable after a jump overtakes a turn', async () => {
   finishLoading(frames[0])
   await opened
 
+  const shown: number[] = []
+  paginator.addEventListener('create-overlayer', (e: CustomEvent) => shown.push(e.detail.index))
   // The jump is asked for first, but its section comes later than the turn's.
   let arrive = (_: string) => {}
   paginator.sections[2].load = () => new Promise<string>(resolve => { arrive = resolve })
@@ -120,6 +122,7 @@ it('stays usable after a jump overtakes a turn', async () => {
   await jump
   await turn
   expect(paginator.getContents()[0]).toMatchObject({ index: 2, doc: frameDocument })
+  expect(shown).toEqual([2])
 
   const back = paginator.prev()
   await vi.waitFor(() => expect(frames).toHaveLength(4))
@@ -129,7 +132,22 @@ it('stays usable after a jump overtakes a turn', async () => {
   expect(errors).toEqual([])
 })
 
-it('leaves the page alone after a touch that moved nothing', async () => {
+it('stays usable after a turn that fails', async () => {
+  const { paginator, opened } = await openLoading('scrolled')
+  finishLoading(frames[0])
+  await opened
+  paginator.sections[1].load = () => { throw new Error('no such file') }
+  await expect(paginator.next()).rejects.toThrow('no such file')
+
+  const jump = paginator.goTo({ index: 2 })
+  await vi.waitFor(() => expect(frames).toHaveLength(2))
+  finishLoading(frames[1])
+  await jump
+  await nextFrame()
+  expect(errors).toEqual([])
+})
+
+it('does not snap the page after a tap that turned it', async () => {
   vi.stubGlobal('visualViewport', { scale: 1 })
   const { paginator, opened } = await openLoading('paginated')
   finishLoading(frames[0])
@@ -141,17 +159,24 @@ it('leaves the page alone after a touch that moved nothing', async () => {
     const at = [{ screenX, screenY: 0 }]
     paginator.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { touches: at, changedTouches: at }))
   }
+  /** A finger from 90 to `x`; the app turns the page as it lifts, if it `turns`. */
+  const finger = async (x: number, turns: boolean) => {
+    snap.mockClear()
+    touch('touchstart', 90)
+    touch('touchmove', x)
+    const turn = turns && paginator.next()
+    touch('touchend', x)
+    await nextFrame()
+    await turn
+    return snap.mock.calls.length
+  }
 
-  touch('touchstart', 90)
-  touch('touchend', 90)
-  await nextFrame()
-  expect(snap).not.toHaveBeenCalled()
-
-  touch('touchstart', 90)
-  touch('touchmove', 20)
-  touch('touchend', 20)
-  await nextFrame()
-  expect(snap).toHaveBeenCalledOnce()
+  expect(await finger(90, true)).toBe(0)
+  expect(await finger(84, true)).toBe(0)
+  expect(await finger(84, false)).toBe(1)
+  expect(await finger(20, false)).toBe(1)
+  // A swipe while the page still turns: it must not stop halfway.
+  expect(await finger(20, true)).toBe(1)
   expect(errors).toEqual([])
 })
 

@@ -1,3 +1,6 @@
+// a finger that moved no further than this may have tapped (the same as in `touch.ts`)
+const TAP_SLOP_PX = 10
+
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const debounce = (f, wait, immediate) => {
@@ -838,6 +841,7 @@ export class Paginator extends HTMLElement {
         const touch = e.changedTouches[0]
         this.#touchState = {
             x: touch?.screenX, y: touch?.screenY,
+            startX: touch?.screenX, startY: touch?.screenY,
             t: e.timeStamp,
             vx: 0, xy: 0,
         }
@@ -864,11 +868,13 @@ export class Paginator extends HTMLElement {
         this.#touchScrolled = true
         this.scrollBy(dx, dy)
     }
-    #onTouchEnd() {
-        const moved = this.#touchScrolled
+    #onTouchEnd(e) {
         this.#touchScrolled = false
-        // A tap leaves the page where it is; what it does is up to the app.
-        if (this.scrolled || !moved) return
+        if (this.scrolled) return
+        // A tap the app has just turned the page with: to snap as well would turn it twice.
+        const { startX, startY } = this.#touchState
+        const touch = e.changedTouches[0]
+        if (this.#locked && Math.hypot(touch.screenX - startX, touch.screenY - startY) <= TAP_SLOP_PX) return
 
         // XXX: Firefox seems to report scale as 1... sometimes...?
         // at this point I'm basically throwing `requestAnimationFrame` at
@@ -1002,7 +1008,7 @@ export class Paginator extends HTMLElement {
             }
             const beforeRender = this.#beforeRender.bind(this)
             await view.load(src, afterLoad, beforeRender)
-            // Another section was asked for meanwhile; it is on screen or will be.
+            // Another section was asked for meanwhile, or the book was closed.
             if (this.#view !== view) return
             this.dispatchEvent(new CustomEvent('create-overlayer', {
                 detail: {
