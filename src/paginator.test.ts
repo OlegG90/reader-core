@@ -53,7 +53,7 @@ async function openLoading(flow: string) {
   const paginator = document.createElement('foliate-paginator') as any
   document.body.append(paginator)
   paginator.setAttribute('flow', flow)
-  paginator.open({ dir: 'ltr', sections: [{ load: async () => 'blob:1' }, { load: async () => 'blob:2' }] })
+  paginator.open({ dir: 'ltr', sections: [{ load: async () => 'blob:1' }, { load: async () => 'blob:2' }, { load: async () => 'blob:3' }] })
   const opened: Promise<void> = paginator.goTo({ index: 0 })
   await vi.waitFor(() => expect(frames).toHaveLength(1))
   return { paginator, opened }
@@ -103,6 +103,58 @@ it('goes to another section while one is loading', async () => {
   expect(errors).toEqual([])
 })
 
+it('stays usable after a jump overtakes a turn', async () => {
+  const { paginator, opened } = await openLoading('scrolled')
+  finishLoading(frames[0])
+  await opened
+
+  // The jump is asked for first, but its section comes later than the turn's.
+  let arrive = (_: string) => {}
+  paginator.sections[2].load = () => new Promise<string>(resolve => { arrive = resolve })
+  const jump = paginator.goTo({ index: 2 })
+  const turn = paginator.next()
+  await vi.waitFor(() => expect(frames).toHaveLength(2))
+  arrive('blob:3')
+  await vi.waitFor(() => expect(frames).toHaveLength(3))
+  finishLoading(frames[2])
+  await jump
+  await turn
+  expect(paginator.getContents()[0]).toMatchObject({ index: 2, doc: frameDocument })
+
+  const back = paginator.prev()
+  await vi.waitFor(() => expect(frames).toHaveLength(4))
+  finishLoading(frames[3])
+  await back
+  await nextFrame()
+  expect(errors).toEqual([])
+})
+
+it('leaves the page alone after a touch that moved nothing', async () => {
+  vi.stubGlobal('visualViewport', { scale: 1 })
+  const { paginator, opened } = await openLoading('paginated')
+  finishLoading(frames[0])
+  await opened
+  // There are no pages to move in jsdom.
+  vi.spyOn(paginator, 'scrollBy').mockImplementation(() => {})
+  const snap = vi.spyOn(paginator, 'snap').mockImplementation(() => {})
+  const touch = (type: string, screenX: number) => {
+    const at = [{ screenX, screenY: 0 }]
+    paginator.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { touches: at, changedTouches: at }))
+  }
+
+  touch('touchstart', 90)
+  touch('touchend', 90)
+  await nextFrame()
+  expect(snap).not.toHaveBeenCalled()
+
+  touch('touchstart', 90)
+  touch('touchmove', 20)
+  touch('touchend', 20)
+  await nextFrame()
+  expect(snap).toHaveBeenCalledOnce()
+  expect(errors).toEqual([])
+})
+
 it('stays usable after a turn past either end of a scrolled book', async () => {
   const { paginator, opened } = await openLoading('scrolled')
   finishLoading(frames[0])
@@ -115,12 +167,16 @@ it('stays usable after a turn past either end of a scrolled book', async () => {
   await vi.waitFor(() => expect(frames).toHaveLength(2))
   finishLoading(frames[1])
   await next
-  await paginator.next()
-  expect(frames).toHaveLength(2)
-
-  const back = paginator.goTo({ index: 0 })
+  const last = paginator.goTo({ index: 2 })
   await vi.waitFor(() => expect(frames).toHaveLength(3))
   finishLoading(frames[2])
+  await last
+  await paginator.next()
+  expect(frames).toHaveLength(3)
+
+  const back = paginator.goTo({ index: 0 })
+  await vi.waitFor(() => expect(frames).toHaveLength(4))
+  finishLoading(frames[3])
   await back
   await nextFrame()
   expect(errors).toEqual([])
