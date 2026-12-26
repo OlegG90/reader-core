@@ -1,10 +1,12 @@
 import { suppressContextMenu } from './dom'
 import { PAGE_GAP, columnLayout, type Flow } from './layout'
+import { describeRange, holds, isOn, trimRange, type Mark, type TextSelection } from './marks'
 import { chapterPage, pageLabels, type ChapterPage } from './pages'
 import { markTextDivs } from './text-divs'
 import { isTap, swipeDirection, tapZone, type Touch } from './touch'
 import './vendor/foliate-js/view.js'
 import { FootnoteHandler } from './vendor/foliate-js/footnotes.js'
+import { Overlayer } from './vendor/foliate-js/overlayer.js'
 
 export interface TocItem {
   label: string
@@ -34,7 +36,8 @@ export type BookSource = File | Book
 
 interface Renderer extends HTMLElement {
   setStyles?(css: string): void
-  getContents(): { doc: Document }[]
+  /** The chapter on screen; its overlayer comes a moment after its document. */
+  getContents(): { index: number; doc: Document; overlayer?: Overlayer }[]
   /** In scrolled flow: the laid-out content height, including the margins. */
   readonly viewSize: number
   /** Paginated: the width of one screen, the current screen and the chapter's screens (each with a blank one either side). */
@@ -66,7 +69,8 @@ interface FoliateView extends HTMLElement {
   prev(distance?: number): Promise<void>
   /** Where each section (spine item) starts, as a share of the book. */
   getSectionFractions(): number[]
-  resolveNavigation(target: string): { index: number } | undefined
+  resolveNavigation(target: string): { index: number; anchor?: (doc: Document) => unknown } | undefined
+  getCFI(index: number, range: Range): string
 }
 
 interface BookViewEvents {
@@ -83,7 +87,19 @@ interface BookViewEvents {
    */
   pointerDown(): boolean
   externalLink(href: string): void
+  /** The reader selected text in the book (once the selection rests), or let go of it (null). Not in a fixed-layout book. */
+  select?(selection: TextSelection | null): void
+  /** A mark (see `setMarks`) was clicked or tapped; `rect` is its place in the window. */
+  mark?(id: string, rect: DOMRect): void
+  /** The chapter on screen has marks whose text isn't at their place; they aren't drawn. */
+  marksMissing?(ids: string[]): void
 }
+
+/** How long a selection has to rest before the app is told of it. */
+const SELECTION_REST_MS = 250
+/** A mark's line, and how far from the text a finger or the mouse still hits it. */
+const MARK_WIDTH_PX = 2
+const MARK_SLACK_PX = 4
 
 /** Footnote pop-ups: note headings (often just the note number) stay small. */
 const NOTE_CSS = `
@@ -114,6 +130,29 @@ const formatAuthor = (author?: Contributor | Contributor[]) =>
     .map(c => (typeof c === 'string' ? c : formatLang(c.name)))
     .filter(Boolean)
     .join(', ')
+
+/** Where a frame's page is in the window. */
+const frameOffset = (doc: Document) => {
+  const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
+  return { x: frame?.left ?? 0, y: frame?.top ?? 0 }
+}
+
+/** A range's place in the window. */
+const windowRect = (doc: Document, range: Range) => {
+  const { x, y } = frameOffset(doc)
+  const rect = range.getBoundingClientRect()
+  return new DOMRect(rect.x + x, rect.y + y, rect.width, rect.height)
+}
+
+/** The range a resolved CFI leads to in its chapter; null when it leads nowhere. */
+function rangeAt(anchor: ((doc: Document) => unknown) | undefined, doc: Document): Range | null {
+  try {
+    const at = anchor?.(doc)
+    return at && typeof at === 'object' && 'startContainer' in at ? (at as Range) : null
+  } catch {
+    return null
+  }
+}
 
 const isWebLink = (href: string) => /^https?:/i.test(href)
 
@@ -360,6 +399,8 @@ export class BookView {
       markTextDivs(doc)
       this.#attachInput(doc)
     })
+    // The chapter gets its overlayer right after this event.
+    view.addEventListener('create-overlay', () => queueMicrotask(() => this.#drawMarks()))
     view.addEventListener('external-link', e => this.#onExternalLink(e as CustomEvent))
     view.addEventListener('link', e => {
       this.#footnotes.handle(view.book, e)?.catch((err: unknown) => {
@@ -452,6 +493,93 @@ export class BookView {
     return measured
   }
 
+  #marks: Mark[] = []
+  /** The marks drawn in the chapter on screen, and where. */
+  #drawn = new Map<string, Range>()
+
+  /**
+   * Underlines places in the text, in the colour `--book-view-mark`, instead of
+   * the ones given before. The text itself stays as it is, and with it every
+   * CFI. A fixed-layout book shows none.
+   */
+  setMarks(marks: Mark[]) {
+    this.#marks = marks
+    this.#drawMarks()
+  }
+
+  /** Draws the marks of the chapter on screen, and tells of those whose text isn't there. */
+  #drawMarks() {
+    const { index, doc, overlayer } = this.view.renderer?.getContents()[0] ?? {}
+    if (this.fixedLayout || index === undefined || !doc || !overlayer) return
+    for (const id of this.#drawn.keys()) overlayer.remove(id)
+    const { writingMode } = doc.defaultView!.getComputedStyle(doc.body)
+    this.#drawn.clear()
+    const missing: string[] = []
+    for (const mark of this.#marks) {
+      const place = this.view.resolveNavigation(mark.cfi)
+      if (place?.index !== index) continue
+      const range = rangeAt(place.anchor, doc)
+      if (!range || !holds(range, mark)) {
+        missing.push(mark.id)
+        continue
+      }
+      this.#drawn.set(mark.id, range)
+      overlayer.add(mark.id, range, Overlayer.underline, { color: 'var(--book-view-mark, currentColor)', width: MARK_WIDTH_PX, writingMode })
+    }
+    if (missing.length) this.events.marksMissing?.(missing)
+  }
+
+  /** Tells the app when a press is on a mark; false when it isn't. */
+  #pressMark(doc: Document, e: MouseEvent) {
+    if (!this.events.mark || this.view.renderer.getContents()[0]?.doc !== doc) return false
+    for (const [id, range] of this.#drawn) {
+      if (!isOn(range, e.clientX, e.clientY, MARK_SLACK_PX)) continue
+      this.hideFootnote()
+      this.events.mark(id, windowRect(doc, range))
+      return true
+    }
+    return false
+  }
+
+  /** Lets go of the text the reader selected. */
+  clearSelection() {
+    for (const { doc } of this.view.renderer.getContents()) doc.getSelection()?.removeAllRanges()
+  }
+
+  /** Whether the app was last told of a selection, not of its end. */
+  #selectionTold = false
+
+  /** Tells the app that no text is selected any more, if it was. */
+  #tellDeselected() {
+    if (this.#selectionTold) this.events.select?.(null)
+    this.#selectionTold = false
+  }
+
+  /** Tells the app of the text selected in a chapter, once the selection rests, and at once when it is gone. */
+  #watchSelection(doc: Document) {
+    if (!this.events.select || this.fixedLayout) return
+    // The chapter before went with its selection, and says nothing of it.
+    this.#tellDeselected()
+    let timer: number | undefined
+    const tell = () => {
+      const selection = doc.getSelection()
+      const contents = this.view.renderer.getContents()[0]
+      const range = selection?.rangeCount && contents?.doc === doc ? trimRange(selection.getRangeAt(0)) : null
+      if (!range) {
+        // A chapter that is gone has nothing to say about the one on screen.
+        if (contents?.doc === doc) this.#tellDeselected()
+        return
+      }
+      this.#selectionTold = true
+      this.events.select?.({ cfi: this.view.getCFI(contents.index, range), ...describeRange(range), rect: windowRect(doc, range) })
+    }
+    doc.addEventListener('selectionchange', () => {
+      clearTimeout(timer)
+      if (doc.getSelection()?.isCollapsed) tell()
+      else timer = window.setTimeout(tell, SELECTION_REST_MS)
+    })
+  }
+
   #setUpFootnotes() {
     this.#footnotes.addEventListener('before-render', e => {
       const note = (e as CustomEvent<{ view: FoliateView }>).detail.view
@@ -495,8 +623,8 @@ export class BookView {
 
   #attachInput(doc: Document) {
     const toWindow = (ev: MouseEvent) => {
-      const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
-      return { x: (frame?.left ?? 0) + ev.clientX, y: (frame?.top ?? 0) + ev.clientY }
+      const { x, y } = frameOffset(doc)
+      return { x: x + ev.clientX, y: y + ev.clientY }
     }
     doc.addEventListener('keydown', ev => this.events.key(ev))
     doc.addEventListener('wheel', ev => this.#onWheel(ev), { passive: true })
@@ -505,11 +633,13 @@ export class BookView {
     doc.addEventListener('pointermove', ev => ev.pointerType === 'mouse' && this.events.pointer(toWindow(ev).y))
     // A press on a link follows it, and one that ends a selection keeps it.
     const onLinkOrSelection = (ev: MouseEvent) => !!(ev.target as Element).closest?.('a[href]') || !!doc.getSelection()?.toString()
-    this.#attachPresses(doc, toWindow, onLinkOrSelection)
+    // A tap on a mark is the app's; on a link or with text selected it does what it always did.
+    this.#attachPresses(doc, toWindow, ev => onLinkOrSelection(ev) || this.#pressMark(doc, ev))
+    this.#watchSelection(doc)
     suppressContextMenu(doc)
     doc.addEventListener('click', ev => {
       if (this.#lastPressWasTouch || this.#consumePanelClose()) return
-      if (ev.defaultPrevented || onLinkOrSelection(ev)) return
+      if (ev.defaultPrevented || onLinkOrSelection(ev) || this.#pressMark(doc, ev)) return
       this.hideFootnote()
       this.#onEdgeClick(toWindow(ev).x)
     })

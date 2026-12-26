@@ -29,7 +29,8 @@ Copied unmodified, except:
   end of a paginated one, goes nowhere, instead of failing (the turn blocked every later one; reader-core 0.5.5);
   a tap that turned the page no longer snaps it too, which opened the next section a second time at the end
   of one, and a turn that fails or is overtaken by another one ends, instead of blocking every later one
-  (reader-core 0.5.7).
+  (reader-core 0.5.7); the overlayer is sized both ways when the flow changes, so its lines aren't cut off
+  (reader-core 0.6.0).
 - `fb2.js`: a section longer than `SECTION_LIMIT` is cut into parts, so the paginator lays out less at a time.
   A book with a cut section tags its CFIs (`[fb2-parts-<limit>]` on the spine step), and `book.resolveCFI` /
   `book.upgradeCFI` move an untagged CFI, saved before the cut, onto the part that holds its place.
