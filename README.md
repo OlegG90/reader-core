@@ -45,6 +45,19 @@ reader turn them off; taps, keys and the wheel still turn pages.
 `BookView.open(…, { …, pageNumbers: false }, …)` (from 0.5.3) leaves out the page numbers under the columns,
 which count pages within the chapter; `bookView.chapterPage` still tells the page.
 
+Selecting and underlining text (from 0.6.0), for an app that lets the reader note something at a place in a
+reflowable book (EPUB, FB2; a fixed-layout one has neither). All of it is optional, and an app that uses none
+of it works as before:
+
+- the event `select(selection | null)` tells what the reader selected, once the selection rests: its CFI, the
+  text and the text around it, whether it is in one paragraph, and its place in the window (around all of it, when it runs over
+  to another column).
+  `bookView.clearSelection()` lets go of it;
+- `bookView.setMarks([{ id, cfi, text }])` underlines places, each within a paragraph, in the colour `--book-view-mark`. The text itself
+  isn't changed, so every CFI stays right. A mark whose `text` isn't at its place isn't drawn, and the event
+  `marksMissing(ids)` tells of it when its chapter is shown, and at each `setMarks` while it is on screen;
+- the event `mark(id, rect)` comes when one is clicked or tapped, instead of a page turn.
+
 A change to what the apps use is a new tag, then a bump in each app.
 
 ## Develop

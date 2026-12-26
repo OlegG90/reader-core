@@ -4,6 +4,7 @@
  * foliate-js; the rest is what it needs and what apps style it with.
  */
 export { BookView, type Book, type BookSource, type BookStyle, type Relocation, type TocItem, type Zoom } from './book-view'
+export type { Mark, TextSelection } from './marks'
 export type { ChapterPage } from './pages'
 export * from './appearance'
 export type { Flow } from './layout'
