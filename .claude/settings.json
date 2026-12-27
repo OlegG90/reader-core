@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(npx prettier *)",
+      "Bash(prettier *)",
+      "PowerShell(npx prettier *)",
+      "PowerShell(prettier *)"
+    ]
+  }
+}
