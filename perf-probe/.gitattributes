@@ -1,0 +1,2 @@
+# bash stops at a carriage return, which git adds on Windows.
+*.sh text eol=lf
