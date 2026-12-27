@@ -1,3 +1,6 @@
 node_modules/
 *.log
 *.tgz
+
+# Notes for agents that hold only on one machine
+CLAUDE.local.md
