@@ -22,6 +22,7 @@ app builds) and gives the app its themes, page layout and touch. What it does an
 | `src/vendor/foliate-js` | foliate-js and pdf.js, vendored; its `README.md` lists every change to them |
 | `samples` | Books the tests read |
 | `scripts/clean.mjs` | `npm run clean` |
+| `perf-probe` | Opens big FB2 books in headless Chrome and times it; its `README.md` says how |
 | `.github/workflows` | `test.yml` (types, tests, clean), `audit.yml` (known vulnerabilities) |
 
 ## Rules
@@ -88,7 +89,7 @@ npm run clean   # removes the test caches and packed archives
 
 - **jsdom has no layout:** every measurement is zero there, so tests can't show how a page looks or turns.
   A change in the paginator, the page layout or touch is also tried in an app, with `npm install
-  ../reader-core` there (then put the tag back).
+  ../reader-core` there (then put the tag back). How long a big book takes to open is seen with `perf-probe`.
 
 ## Versions
 

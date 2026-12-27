@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>RUNNING</title>
+<style>html, body { margin: 0; } foliate-view { display: block; width: 1280px; height: 800px; }</style>
+<script>
+window.__probe = { ro: 0, raf: 0, beats: [] }
+setInterval(() => window.__probe.beats.push(performance.now().toFixed(0)), 500)
+const OrigRO = window.ResizeObserver
+window.ResizeObserver = function (cb, ...rest) {
+  return new OrigRO((...a) => { window.__probe.ro++; cb(...a) }, ...rest)
+}
+const origRAF = window.requestAnimationFrame.bind(window)
+window.requestAnimationFrame = function (cb, ...rest) {
+  return origRAF((...a) => { window.__probe.raf++; cb(...a) }, ...rest)
+}
+</script>
+<script type="module">
+import { makeFB2 } from '/src/vendor/foliate-js/fb2.js'
+import { View } from '/src/vendor/foliate-js/view.js'
+import { Paginator } from '/src/vendor/foliate-js/paginator.js'
+
+const log = m => fetch('/log?m=' + encodeURIComponent(m))
+const now = () => performance.now().toFixed(0)
+
+for (const [cls, name] of [[View, 'View'], [Paginator, 'Paginator']]) {
+  for (const m of ['open', 'init', 'goTo', 'goToTextStart']) {
+    if (typeof cls.prototype[m] !== 'function') continue
+    const orig = cls.prototype[m]
+    cls.prototype[m] = async function (...args) {
+      const t0 = performance.now()
+      await log(`${name}.${m} enter`)
+      try {
+        return await orig.apply(this, args)
+      } finally {
+        await log(`${name}.${m} exit ${(performance.now() - t0).toFixed(0)}ms`)
+      }
+    }
+  }
+}
+
+let renders = 0
+const origRender = Paginator.prototype.render
+Paginator.prototype.render = function (...args) {
+  const t0 = performance.now()
+  const n = ++renders
+  let r, err
+  try {
+    r = origRender.apply(this, args)
+  } catch (e) {
+    err = e
+  }
+  log(`paginator.render #${n} ${(performance.now() - t0).toFixed(0)}ms${err ? ' THREW ' + err.message : ''}`)
+  if (err) throw err
+  return r
+}
+addEventListener('error', e => log(`window.error ${e.message}`))
+try {
+  new PerformanceObserver(list => {
+    for (const e of list.getEntries()) {
+      const culprit = (e.attribution || []).map(a => `${a.name.split('/').pop()}:${a.functionName || '?'}`).join(',')
+      log(`longtask ${e.duration.toFixed(0)}ms [${culprit}]`)
+    }
+  }).observe({ entryTypes: ['longtask'] })
+} catch (e) { /* headless without the API: skip */ }
+const params = new URLSearchParams(location.search)
+const name = params.get('book') || 'big-text.fb2'
+// `&whole`: big sections are not split, as before reader-core 0.4.0.
+const options = params.has('whole') ? { sectionLimit: Infinity } : {}
+const t0 = performance.now()
+try {
+  const blob = await (await fetch('/perf-probe/fixtures/' + name)).blob()
+  await log(`fetched ${name} ${now()}`)
+  const book = await makeFB2(blob, options)
+  await log(`makeFB2 sections=${book.sections.length} ${now()}`)
+  const view = document.createElement('foliate-view')
+  document.body.append(view)
+  await view.open(book)
+  await log(`view.open ${now()}`)
+  view.addEventListener('relocate', () => log(`relocate ${now()}`))
+  await view.init({ showTextStart: true })
+  await log(`init ${now()}`)
+  let t = performance.now()
+  await view.goToFraction(0.5)
+  await log(`goto50 ${(performance.now() - t).toFixed(0)}ms sections=${book.sections.length}`)
+  t = performance.now()
+  await view.renderer.nextSection()
+  await log(`nextSection ${(performance.now() - t).toFixed(0)}ms`)
+  // An old, untagged CFI: paragraph 9000 of the one giant section (gen-n.py). In
+  // the other books it leads elsewhere, and only the time means something.
+  const oldCfi = 'epubcfi(/6/2!/4/2/' + (2 * 9002) + '/1:10)'
+  t = performance.now()
+  await view.goTo(oldCfi)
+  const loc = view.lastLocation
+  const text = loc.range?.startContainer?.textContent?.slice(-8)
+  await log(`oldcfi ${(performance.now() - t).toFixed(0)}ms -> ${loc.cfi} text=${JSON.stringify(text)} has9000=${loc.range.toString().includes(" 9000")} has8999=${loc.range.toString().includes(" 8999")} has9030=${loc.range.toString().includes(" 9030")}`)
+  // Let images and the follow-on layout settle, then report the total.
+  await new Promise(r => setTimeout(r, 3000))
+  await log(`settled ${now()}`)
+} catch (e) {
+  await log(`ERROR ${e?.message ?? e}`)
+}
+document.title = 'DONE'
+await log(`counters ro=${window.__probe.ro} raf=${window.__probe.raf} beats=${window.__probe.beats.join(',')}`)
+await fetch('/DONE')
+</script>
+</head>
+<body></body>
+</html>
