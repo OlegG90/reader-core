@@ -1,9 +1,8 @@
 """FB2 fixtures with many nodes: 3 MB of prose, 5000 sections, one section of 60000 paragraphs."""
-import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "fixtures"
+OUT = Path(__file__).parent / "fixtures"
 OUT.mkdir(parents=True, exist_ok=True)
 
 PARA = (

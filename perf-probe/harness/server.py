@@ -1,7 +1,7 @@
 """The server of the performance harness.
 
 Serves the reader-core checkout (so the harness imports the real foliate-js),
-collects ?book timing beacons, and exits the run on /DONE.
+prints the timings the page sends to /log, and DONE when it is finished.
 
     python server.py [port]
 """

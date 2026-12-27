@@ -19,7 +19,6 @@ window.requestAnimationFrame = function (cb, ...rest) {
 <script type="module">
 import { makeFB2 } from '/src/vendor/foliate-js/fb2.js'
 import { View } from '/src/vendor/foliate-js/view.js'
-import '/src/vendor/foliate-js/view.js'
 import { Paginator } from '/src/vendor/foliate-js/paginator.js'
 
 const log = m => fetch('/log?m=' + encodeURIComponent(m))
@@ -88,7 +87,8 @@ try {
   t = performance.now()
   await view.renderer.nextSection()
   await log(`nextSection ${(performance.now() - t).toFixed(0)}ms`)
-  // an old, untagged CFI: paragraph 9000 of the one giant section
+  // An old, untagged CFI: paragraph 9000 of the one giant section (gen-n.py). In
+  // the other books it leads elsewhere, and only the time means something.
   const oldCfi = 'epubcfi(/6/2!/4/2/' + (2 * 9002) + '/1:10)'
   t = performance.now()
   await view.goTo(oldCfi)

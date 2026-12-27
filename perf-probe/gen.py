@@ -1,15 +1,14 @@
 """FB2 fixtures resembling real books.
 
-Outputs (in the folder given, or fixtures/): big-text.fb2 (nested sections, ~1 MB of prose),
+Outputs, in fixtures/: big-text.fb2 (nested sections, ~1 MB of prose),
 big-images.fb2 (prose plus multi-MB base64 binaries, the ~3 MB single-file case).
 """
 import base64
 import os
-import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "fixtures"
+OUT = Path(__file__).parent / "fixtures"
 OUT.mkdir(parents=True, exist_ok=True)
 
 PARA = (

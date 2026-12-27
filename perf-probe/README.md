@@ -16,7 +16,7 @@ bash perf-probe/harness/run-one.sh giant-15000.fb2                  # split into
 bash perf-probe/harness/run-one.sh giant-15000.fb2 8901 "&whole"    # one section, where the stall was
 ```
 
-The last lines have `init` (the book is shown) and `settled`, in milliseconds since the page started; `settled`
+Look for the lines `init` (the book is shown) and `settled`, in milliseconds since the page started; `settled`
 includes a wait of 3 seconds. **After a change in `expand()`** run the `&whole` one ten times: `init` should be a
 few seconds each time, never tens. The stall depends on timing, and a few good runs don't prove that it is gone.
 

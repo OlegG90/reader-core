@@ -4,6 +4,7 @@
 # Usage: stress.sh [batches] [base port] [CPU hogs]
 cd "$(dirname "$0")/../.."
 RUNS="${1:-8}"; BASE="${2:-9000}"; HOGS="${3:-6}"
+[ -f perf-probe/fixtures/giant-15000.fb2 ] || { echo "No giant-15000.fb2: python perf-probe/gen-n.py 15000" >&2; exit 1; }
 HOG_PIDS=()
 stop_hogs() { [ ${#HOG_PIDS[@]} -eq 0 ] || kill "${HOG_PIDS[@]}" 2>/dev/null; HOG_PIDS=(); }
 trap stop_hogs EXIT
