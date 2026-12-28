@@ -24,10 +24,23 @@ export interface Relocation {
 type LangMap = string | Record<string, string>
 type Contributor = string | { name?: LangMap }
 
+/** The pages of a PDF as small pictures. */
+export interface Thumbnails {
+  /** How many pages the book has; `BookView.view.goTo(index)` opens one. */
+  readonly count: number
+  /**
+   * Draws a page (counted from 0), `width` CSS pixels wide, in its own colours.
+   * Aborting `signal` stops the drawing, which then fails with the signal's reason.
+   */
+  draw(index: number, width: number, signal?: AbortSignal): Promise<HTMLCanvasElement>
+}
+
 /** What BookView reads from a book: foliate-js's parsed books, or one an app builds itself. */
 export interface Book {
   metadata?: { title?: LangMap; author?: Contributor | Contributor[] }
   toc?: TocItem[]
+  /** Only a PDF has them. */
+  thumbnails?: Thumbnails
   destroy?(): void
 }
 
@@ -242,6 +255,11 @@ export class BookView {
 
   get toc() {
     return this.view.book.toc ?? []
+  }
+
+  /** The pages as small pictures, for an app that shows them beside the book; null unless this is a PDF. */
+  get thumbnails(): Thumbnails | null {
+    return this.view.book.thumbnails ?? null
   }
 
   /** The current reading position (a CFI), if the book has been laid out. */

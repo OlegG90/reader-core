@@ -19,6 +19,7 @@ Copied unmodified, except:
   Contents entries and links that lead nowhere resolve to nothing instead of failing the book; a page is drawn
   once per scale, replaces its old text and links when drawn again, and is let go of (`unload`) when it
   leaves the screen; pages show one at a time (`spread: 'none'`).
+  `book.thumbnails` draws any page as a small picture (reader-core 0.7.0).
 - `fixed-layout.js` (the pre-paginated renderer PDF needs): calls the sections' `unload`, as `paginator.js`
   does; a page turn overtaken by the next one is not shown; a page wider than the window scrolls from its
   left edge; on any other page a finger's sideways move is left to `BookView`'s swipe (`touch-action`).

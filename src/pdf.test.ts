@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Thumbnails } from './book-view'
 
 // Guards the PDF requirements that rely on the vendored foliate-js parser and
 // pdf.js: metadata, the outline, and a page's place as a fake CFI (the FXL
@@ -17,7 +18,8 @@ interface PdfBook {
   rendition?: { layout?: string; spread?: string }
   metadata: { title?: string; author?: string }
   toc?: { label: string; href?: string }[]
-  sections: unknown[]
+  sections: { load(): Promise<{ release(): void }>; unload(): void }[]
+  thumbnails: Thumbnails
   resolveHref?: (href: string) => Promise<{ index: number } | null> | { index: number } | null
   splitTOCHref?: (href?: string) => Promise<[number, null] | []>
   destroy?: () => void
@@ -164,6 +166,70 @@ describe('PDF', () => {
     await book.splitTOCHref?.(href)
     expect(book.resolveHref?.(href)).toEqual({ index: 1 })
     book.destroy?.()
+  })
+
+  describe('thumbnails', () => {
+    // jsdom has no canvas, so the drawing itself is stubbed: what is left is the size,
+    // stopping a drawing, and letting go of the page.
+    interface Page {
+      render(options: { viewport: { width: number } }): { promise: Promise<void>; cancel(): void }
+      cleanup(): boolean
+    }
+    interface PdfjsLib {
+      getDocument(options: unknown): { promise: Promise<{ getPage(number: number): Promise<Page> }> }
+    }
+
+    /** The sample, with the drawing of its page `index` stubbed: it takes as long as `drawn`. */
+    const openStubbed = async (index: number, drawn = Promise.resolve()) => {
+      const getDocument = vi.spyOn((globalThis as unknown as { pdfjsLib: PdfjsLib }).pdfjsLib, 'getDocument')
+      const book = await openSample()
+      const pdf = await getDocument.mock.results[0].value.promise
+      const page: Page = await pdf.getPage(index + 1)
+      const cancel = vi.fn()
+      const render = vi.spyOn(page, 'render').mockReturnValue({ promise: drawn, cancel })
+      const cleanup = vi.spyOn(page, 'cleanup')
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+      return { book, render, cancel, cleanup }
+    }
+
+    afterEach(() => void vi.restoreAllMocks())
+
+    it('draws a page as wide as asked, then lets go of it', async () => {
+      vi.stubGlobal('devicePixelRatio', 2)
+      const { book, render, cleanup } = await openStubbed(1)
+      expect(book.thumbnails.count).toBe(3)
+      const canvas = await book.thumbnails.draw(1, 120)
+      expect(canvas.style.width).toBe('120px')
+      expect(canvas.width).toBe(240)
+      expect(render.mock.calls[0][0].viewport.width).toBeCloseTo(240)
+      expect(cleanup).toHaveBeenCalledOnce()
+      vi.stubGlobal('devicePixelRatio', 1)
+      book.destroy?.()
+    })
+
+    it('leaves a page that is also on screen to the renderer', async () => {
+      const { book, cleanup } = await openStubbed(0)
+      await book.sections[0].load()
+      await book.thumbnails.draw(0, 120)
+      expect(cleanup).not.toHaveBeenCalled()
+      book.destroy?.()
+    })
+
+    it('stops a drawing with the reason of its signal', async () => {
+      let fail = (_: Error) => {}
+      const drawing = new Promise<void>((_, reject) => (fail = reject))
+      const { book, render, cancel, cleanup } = await openStubbed(1, drawing)
+      cancel.mockImplementation(() => fail(new Error('cancelled by pdf.js')))
+      const abort = new AbortController()
+      const drawn = book.thumbnails.draw(1, 120, abort.signal)
+      await vi.waitFor(() => expect(render).toHaveBeenCalled())
+      abort.abort(new Error('scrolled away'))
+      await expect(drawn).rejects.toThrow('scrolled away')
+      expect(cleanup).toHaveBeenCalledOnce()
+      await expect(book.thumbnails.draw(1, 120, abort.signal)).rejects.toThrow('scrolled away')
+      expect(render).toHaveBeenCalledOnce()
+      book.destroy?.()
+    })
   })
 
   it('a page position is the fake CFI of its index, and round-trips', () => {

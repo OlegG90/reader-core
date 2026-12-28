@@ -14,7 +14,7 @@ What differs per app stays in the app: key bindings, settings panels, the librar
 The package is TypeScript source, compiled by the app's own Vite / tsc (`moduleResolution: "bundler"`). Apps depend on a tag:
 
 ```json
-"dependencies": { "reader-core": "git+https://github.com/OlegG90/reader-core.git#v0.6.0" }
+"dependencies": { "reader-core": "git+https://github.com/OlegG90/reader-core.git#v0.7.0" }
 ```
 
 An app also needs:
@@ -57,6 +57,12 @@ of it works as before:
   isn't changed, so every CFI stays right. A mark whose `text` isn't at its place isn't drawn, and the event
   `marksMissing(ids)` tells of it when its chapter is shown, and at each `setMarks` while it is on screen;
 - the event `mark(id, rect)` comes when one is clicked or tapped, instead of a page turn.
+
+`bookView.thumbnails` (from 0.7.0) is for an app that shows the pages of a PDF beside the book; it is null in any
+other book. `thumbnails.count` tells how many pages there are, and `thumbnails.draw(index, width, signal?)` draws
+one as a canvas `width` CSS pixels wide, in the page's own colours, without turning to it. Each call draws anew, so the app
+keeps the canvases it shows and draws only those it needs; aborting the signal stops a drawing.
+`bookView.view.goTo(index)` opens a page, and the event `relocate` tells the one on screen (`section.current`).
 
 A change to what the apps use is a new tag, then a bump in each app.
 
