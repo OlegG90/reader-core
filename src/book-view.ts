@@ -129,7 +129,7 @@ const NOTE_MARGIN_PX = 16
 /** The pop-up's border, which box-sizing takes out of its height (see book-view.css). */
 const NOTE_BORDER_PX = 2
 
-/** Share of the window width that turns pages when clicked. */
+/** Share of the book's width, at each side, that turns pages when clicked. */
 const EDGE_CLICK = 0.2
 const WHEEL_PAUSE_MS = 250
 const LINE_PX = 60
@@ -705,17 +705,25 @@ export class BookView {
     else if (direction === 'prev') void this.view.goLeft()
   }
 
+  /** `x` in the window as a place in the book, which may have something beside it (a page strip). */
+  #inBook(x: number) {
+    const { left, width } = this.view.getBoundingClientRect()
+    return { x: x - left, width }
+  }
+
   /** A finger's tap: the sides turn pages (paginated), the middle shows the menu. */
-  #onTap(x: number) {
-    const zone = tapZone(x, innerWidth)
+  #onTap(windowX: number) {
+    const { x, width } = this.#inBook(windowX)
+    const zone = tapZone(x, width)
     if (zone === 'menu') this.events.menu()
     else if (this.flow === 'paginated') void (zone === 'prev' ? this.view.goLeft() : this.view.goRight())
   }
 
-  #onEdgeClick(x: number) {
+  #onEdgeClick(windowX: number) {
     if (this.flow !== 'paginated') return
-    if (x < innerWidth * EDGE_CLICK) this.view.goLeft()
-    else if (x > innerWidth * (1 - EDGE_CLICK)) this.view.goRight()
+    const { x, width } = this.#inBook(windowX)
+    if (x < width * EDGE_CLICK) this.view.goLeft()
+    else if (x > width * (1 - EDGE_CLICK)) this.view.goRight()
   }
 
   #onWheel(e: WheelEvent) {
