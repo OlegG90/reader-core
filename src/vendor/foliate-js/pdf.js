@@ -169,6 +169,25 @@ const renderPage = async (page, getImageBlob) => {
     }
 }
 
+// reader-core: draws a page as a small picture, `width` CSS pixels wide
+const renderThumbnail = async (page, width, signal) => {
+    const { width: pageWidth } = page.getViewport({ scale: 1 })
+    const viewport = page.getViewport({ scale: width * devicePixelRatio / pageWidth })
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(viewport.width))
+    canvas.height = Math.max(1, Math.round(viewport.height))
+    canvas.style.width = `${width}px`
+    const task = page.render({ canvasContext: canvas.getContext('2d'), viewport })
+    const cancel = () => task.cancel()
+    signal?.addEventListener('abort', cancel)
+    try {
+        await task.promise
+    } finally {
+        signal?.removeEventListener('abort', cancel)
+    }
+    return canvas
+}
+
 const makeTOCItem = item => ({
     label: item.title,
     // reader-core: a heading or a web link has no place in the book
@@ -260,6 +279,24 @@ export const makePDF = async file => {
     }
     book.getTOCFragment = doc => doc.documentElement
     book.getCover = async () => renderPage(await pdf.getPage(1), true)
+    // reader-core: the pages as small pictures, for an app's page strip
+    book.thumbnails = {
+        count: pdf.numPages,
+        draw: async (index, width, signal) => {
+            signal?.throwIfAborted()
+            const page = await pdf.getPage(index + 1)
+            try {
+                signal?.throwIfAborted()
+                return await renderThumbnail(page, width, signal)
+            } catch (e) {
+                signal?.throwIfAborted() // the app's own reason, not pdf.js's
+                throw e
+            } finally {
+                // A page that is also on screen is let go of when it leaves it.
+                if (!cache.has(index)) page.cleanup()
+            }
+        },
+    }
     book.destroy = () => {
         for (const section of book.sections) section.unload()
         return pdf.destroy()
