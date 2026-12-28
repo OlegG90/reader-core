@@ -18,7 +18,7 @@ interface PdfBook {
   rendition?: { layout?: string; spread?: string }
   metadata: { title?: string; author?: string }
   toc?: { label: string; href?: string }[]
-  sections: { load(): Promise<{ release(): void }>; unload(): void }[]
+  sections: { load(): Promise<unknown> }[]
   thumbnails: Thumbnails
   resolveHref?: (href: string) => Promise<{ index: number } | null> | { index: number } | null
   splitTOCHref?: (href?: string) => Promise<[number, null] | []>
@@ -192,7 +192,10 @@ describe('PDF', () => {
       return { book, render, cancel, cleanup }
     }
 
-    afterEach(() => void vi.restoreAllMocks())
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.stubGlobal('devicePixelRatio', 1)
+    })
 
     it('draws a page as wide as asked, then lets go of it', async () => {
       vi.stubGlobal('devicePixelRatio', 2)
@@ -203,7 +206,6 @@ describe('PDF', () => {
       expect(canvas.width).toBe(240)
       expect(render.mock.calls[0][0].viewport.width).toBeCloseTo(240)
       expect(cleanup).toHaveBeenCalledOnce()
-      vi.stubGlobal('devicePixelRatio', 1)
       book.destroy?.()
     })
 

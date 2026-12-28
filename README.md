@@ -60,8 +60,9 @@ of it works as before:
 
 `bookView.thumbnails` (from 0.7.0) is for an app that shows the pages of a PDF beside the book; it is null in any
 other book. `thumbnails.count` tells how many pages there are, and `thumbnails.draw(index, width, signal?)` draws
-one as a canvas `width` CSS pixels wide, in the page's own colours, without turning to it. Each call draws anew, so the app
-keeps the canvases it shows and draws only those it needs; aborting the signal stops a drawing.
+one (counted from 0) as a canvas `width` CSS pixels wide, in the page's own colours, without turning to it. Each call
+draws anew, so the app keeps the canvases it shows and draws only those it needs. Aborting the signal stops a drawing,
+which then fails with the signal's reason.
 `bookView.view.goTo(index)` opens a page, and the event `relocate` tells the one on screen (`section.current`).
 
 A change to what the apps use is a new tag, then a bump in each app.
