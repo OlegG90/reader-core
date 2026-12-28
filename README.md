@@ -14,7 +14,7 @@ What differs per app stays in the app: key bindings, settings panels, the librar
 The package is TypeScript source, compiled by the app's own Vite / tsc (`moduleResolution: "bundler"`). Apps depend on a tag:
 
 ```json
-"dependencies": { "reader-core": "git+https://github.com/OlegG90/reader-core.git#v0.7.0" }
+"dependencies": { "reader-core": "git+https://github.com/OlegG90/reader-core.git#v0.7.1" }
 ```
 
 An app also needs:
@@ -63,6 +63,7 @@ other book. `thumbnails.count` tells how many pages there are, and `thumbnails.d
 one (counted from 0) as a canvas `width` CSS pixels wide, in the page's own colours, without turning to it. Each call
 draws anew, so the app keeps the canvases it shows and draws only those it needs. Aborting the signal stops a drawing,
 which then fails with the signal's reason.
+The book may have such a strip beside it: from 0.7.1 the page edges to click or tap are those of the book, not of the window.
 `bookView.view.goTo(index)` opens a page, and the event `relocate` tells the one on screen (`section.current`).
 
 A change to what the apps use is a new tag, then a bump in each app.
