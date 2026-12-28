@@ -705,13 +705,13 @@ export class BookView {
     else if (direction === 'prev') void this.view.goLeft()
   }
 
-  /** A finger's tap: the sides turn pages (paginated), the middle shows the menu. */
   /** `x` in the window as a place in the book, which may have something beside it (a page strip). */
   #inBook(x: number) {
     const { left, width } = this.view.getBoundingClientRect()
     return { x: x - left, width }
   }
 
+  /** A finger's tap: the sides turn pages (paginated), the middle shows the menu. */
   #onTap(windowX: number) {
     const { x, width } = this.#inBook(windowX)
     const zone = tapZone(x, width)
